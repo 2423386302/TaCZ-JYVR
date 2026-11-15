@@ -64,33 +64,41 @@ public final class VRClient {
         return p!=null && p.getUUID().equals(magazineOwner)?heldMagazine:ItemStack.EMPTY;
     }
     @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e){
-        ScopeSceneFrame.begin();heldMagazine=heldVisualGun=ItemStack.EMPTY;magazineOwner=heldId=null;heldPose=previousHeldPose=null;geometry=null;mainRig.clear();heldRig.clear();lastRenderTick=Integer.MIN_VALUE;renderHookLogged=false;renderRoute="none";reset();
+        VRGunGeometry.clear();VRDualWieldClient.reset();VROffhandAnimation.clear();VRScopes.clear();VRRecoil.clear();VRShotBlur.close();ScopeSceneFrame.begin();heldMagazine=heldVisualGun=ItemStack.EMPTY;magazineOwner=heldId=null;heldPose=previousHeldPose=null;geometry=null;mainRig.clear();heldRig.clear();lastRenderTick=Integer.MIN_VALUE;renderHookLogged=false;renderRoute="none";reset();
     }
     private static final InteractionGate pull = new InteractionGate();
     private static UUID gunIdentity;
+    private static InteractionHand actionHand=InteractionHand.MAIN_HAND;
+    public static InteractionHand gunHand(){return VRHands.gunHand(Minecraft.getInstance().player);}
+    public static InteractionHand freeHand(){return VRHands.other(gunHand());}
+    public static ItemStack interactionGun(){return VRHands.gun(Minecraft.getInstance().player);}
+    public static VivecraftAccess.Pose interactionPose(boolean render){return VRHands.interactionPose(pose(render),gunHand());}
     private static net.minecraft.client.player.LocalPlayer owner;
     private static boolean held, aiming, racking;
     private static Vec3 pullStart = Vec3.ZERO;
     private static int cooldown;
     private static final InsertionGate insertion = new InsertionGate();
     private static final MagazineGuide magazineGuide=new MagazineGuide();
-    private static boolean renderingGun;
+    private static boolean renderingGun, renderingOffhand;
     private static Vec3 magazinePull=Vec3.ZERO,lastMagazinePull=Vec3.ZERO;
     private static float boltPull,lastBoltPull;
     private static final RackGesture rackGesture=new RackGesture();
     private static boolean rackReturning;
     private static VRWeaponRig.Stroke rackStroke=new VRWeaponRig.Stroke(new Vec3(0,0,1),.055f);
     private static int rackSequence,pendingRack,pendingRackTicks;
+    public static boolean canSwapHands(){
+        return heldMagazine().isEmpty()&&!racking&&pendingRack==0&&detachPending==0&&pull.stage()!=InteractionGate.Stage.PULLING;
+    }
     public static boolean actionBusy(){return manual()&&(racking||pendingRack!=0||boltPull>.001f);}
     public static void rackResult(VRActionResultMessage result){
         var p=Minecraft.getInstance().player;
         if(p==null||pendingRack==0||result.sequence()!=pendingRack||!result.gun().equals(gunIdentity))return;
-        ItemStack current=p.getMainHandItem();
+        ItemStack current=interactionGun();
         if(!current.hasTag()||!current.getTag().hasUUID(VRServer.ID)||!result.gun().equals(current.getTag().getUUID(VRServer.ID)))return;
         if(result.result()==2)return; // transient draw/reload cooldown: bounded retry, same operation
         pendingRack=0;pendingRackTicks=0;
-        if(result.result()==1&&p.getMainHandItem().getItem() instanceof IGun g){
-            g.setCurrentAmmoCount(p.getMainHandItem(),result.ammo());g.setBulletInBarrel(p.getMainHandItem(),result.loaded());
+        if(result.result()==1&&interactionGun().getItem() instanceof IGun g){
+            g.setCurrentAmmoCount(interactionGun(),result.ammo());g.setBulletInBarrel(interactionGun(),result.loaded());
             boltPull=lastBoltPull=0;rackGesture.reset();rackReturning=false;
             p.playSound(net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,.25f,1.5f);
         }else { rackFailed(); p.displayClientMessage(net.minecraft.network.chat.Component.literal("上膛未被确认，请靠近枪栓重新操作"),true); }
@@ -98,9 +106,9 @@ public final class VRClient {
     private static void rackFailed(){
         rackGesture.reset();racking=false;
         var p=Minecraft.getInstance().player;
-        if(p!=null&&VRWeapon.get(p.getMainHandItem()).returnStroke()){
+        if(p!=null&&VRWeapon.get(interactionGun()).returnStroke()){
             boltPull=lastBoltPull=rackStroke.travel();
-            rackGesture.update(boltPull,0,rackStroke.travel(),true,false);rackReturning=true;
+            rackGesture.update(boltPull,0,rackStroke.travel(),true,false);rackGesture.consumeOpened();rackReturning=true;
         }else{boltPull=lastBoltPull=0;rackReturning=false;}
     }
     private static boolean rackReady,lastDetached;
@@ -111,8 +119,8 @@ public final class VRClient {
     public static VRRig.Shape gateContact=loadingContact;
     public static boolean manual() {
         var p=Minecraft.getInstance().player;
-        if (!active() || p==null || !(p.getMainHandItem().getItem() instanceof IGun g)) return false;
-        ItemStack s=p.getMainHandItem();
+        if (!active() || p==null || !(interactionGun().getItem() instanceof IGun g)) return false;
+        ItemStack s=interactionGun();
         return !g.useInventoryAmmo(s) && !g.useDummyAmmo(s) &&
             TimelessAPI.getClientGunIndex(g.getGunId(s)).map(i -> i.getGunData()!=null && (i.getGunData().getReloadData().getType()==com.tacz.guns.resource.pojo.data.gun.FeedType.MAGAZINE || i.getGunData().getReloadData().getType()==com.tacz.guns.resource.pojo.data.gun.FeedType.MANUAL) && !i.getGunData().getReloadData().isInfinite()).orElse(false);
     }
@@ -155,6 +163,13 @@ public final class VRClient {
         var mc=Minecraft.getInstance();var player=mc.player;
         if(scopeScene()&&entity==player)return true;
         if(player==null || !(stack.getItem() instanceof IGun))return false;
+        if(VRDualWield.sameGun(stack,player.getOffhandItem())&&active()&&!renderingGun){
+            if(scopeScene())return true;
+            if(!VRHandRenderGate.accepts(true,entity==player,true,false,context.name(),pass()))return false;
+            var display=VROffhandAnimation.prepare(stack,mc.getFrameTime());
+            if(display==null||display.getGunModel()==null||pose(true)==null)return false;
+            render(display,stack,light,InteractionHand.OFF_HAND);return true;
+        }
         ItemStack main=player.getMainHandItem();
         boolean mainItem=stack==main || (stack.hasTag() && main.hasTag() && stack.getTag().hasUUID(VRServer.ID)
             && main.getTag().hasUUID(VRServer.ID) && stack.getTag().getUUID(VRServer.ID).equals(main.getTag().getUUID(VRServer.ID)));
@@ -168,7 +183,7 @@ public final class VRClient {
         if(gunRenderer.needReInit(stack))gunRenderer.tryInit(stack,player,mc.getFrameTime());
         renderRoute=context.name();
         gunRenderer.renderFirstPerson(player,stack,context,poseStack,buffers,light,mc.getFrameTime());
-        if(!renderHookLogged){renderHookLogged=true;GunMod.LOGGER.info("JYVR 0.1.0: hand-item render hook active; display context={}",context);}
+        if(!renderHookLogged){renderHookLogged=true;GunMod.LOGGER.info("JYVR 0.2.0: hand-item render hook active; display context={}",context);}
         return true;
     }
     private static net.minecraft.network.chat.Component debugStatus(){
@@ -187,16 +202,34 @@ public final class VRClient {
             p.displayClientMessage(net.minecraft.network.chat.Component.translatable(value?"jyvr.debug_on":"jyvr.debug_off"),true);
             if(value){
                 p.displayClientMessage(debugStatus(),false);
-                p.displayClientMessage(net.minecraft.network.chat.Component.literal("交互箱：橙=枪栓/护木，绿=装填口，紫=开合部位，黄=弹匣；接触变白"),false);
-                GunMod.LOGGER.info("JYVR 0.1.0 debug: route={}, heldMagazine={}, heldPose={}, magazineMesh={}, geometry={}",renderRoute,!heldMagazine().isEmpty(),heldPose!=null,heldRig.magazine.present(),geometry!=null);
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal("交互箱：青=支撑握持（握住变绿），橙=枪栓/护木，绿=装填口，紫=开合部位，黄=弹匣；接触变白"),false);
+                GunMod.LOGGER.info("JYVR 0.2.0 debug: route={}, heldMagazine={}, heldPose={}, magazineMesh={}, geometry={}",renderRoute,!heldMagazine().isEmpty(),heldPose!=null,heldRig.magazine.present(),geometry!=null);
             }
         }
     }
     @SubscribeEvent public static void registerCommands(net.minecraftforge.client.event.RegisterClientCommandsEvent event) {
         event.getDispatcher().register(net.minecraft.commands.Commands.literal("jyvr")
             .executes(context->showDebugStatus())
+            .then(net.minecraft.commands.Commands.literal("hand")
+                .then(net.minecraft.commands.Commands.literal("left").executes(c->VRDualWieldClient.setMainHand(true)))
+                .then(net.minecraft.commands.Commands.literal("right").executes(c->VRDualWieldClient.setMainHand(false))))
+            .then(net.minecraft.commands.Commands.literal("swap").executes(c->VRDualWieldClient.swapHands()))
+            .then(net.minecraft.commands.Commands.literal("blur")
+                .then(net.minecraft.commands.Commands.literal("test").executes(c->VRShotBlur.preview()))
+                .then(net.minecraft.commands.Commands.literal("status").executes(c->VRShotBlur.status()))
+                .then(net.minecraft.commands.Commands.literal("on").executes(c->{VRConfig.BLUR.set(true);VRConfig.BLUR.save();return 1;}))
+                .then(net.minecraft.commands.Commands.literal("off").executes(c->{VRConfig.BLUR.set(false);VRConfig.BLUR.save();return 1;}))
+                .then(net.minecraft.commands.Commands.argument("strength",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0,2)).executes(c->{VRConfig.BLUR_STRENGTH.set(com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"strength"));VRConfig.BLUR_STRENGTH.save();return 1;})))
+            .then(net.minecraft.commands.Commands.literal("shake")
+                .then(net.minecraft.commands.Commands.literal("on").executes(c->setCameraShake(true)))
+                .then(net.minecraft.commands.Commands.literal("off").executes(c->setCameraShake(false)))
+                .then(net.minecraft.commands.Commands.argument("strength",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0,3)).executes(c->{
+                    VRConfig.CAMERA_SHAKE_STRENGTH.set(com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"strength"));
+                    VRConfig.CAMERA_SHAKE_STRENGTH.save();return setCameraShake(VRConfig.CAMERA_SHAKE_STRENGTH.get()>0);
+                })))
+            .then(net.minecraft.commands.Commands.literal("recoil").then(net.minecraft.commands.Commands.argument("strength",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0,3)).executes(c->{VRConfig.KICK_STRENGTH.set(com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"strength"));VRConfig.KICK_STRENGTH.save();return 1;})))
             .then(net.minecraft.commands.Commands.literal("status").executes(context->showDebugStatus()))
-            .then(net.minecraft.commands.Commands.literal("scope").then(net.minecraft.commands.Commands.literal("clean").executes(c->{VRConfig.SCOPES.set(true);VRConfig.SCOPES.save();Minecraft.getInstance().player.displayClientMessage(net.minecraft.network.chat.Component.literal("TaCZ-JYVR 0.1.0：倍镜使用完整世界画面（含实体）"),false);return 1;})).then(net.minecraft.commands.Commands.literal("capture").executes(c->VRScopeDebug.request())))
+            .then(net.minecraft.commands.Commands.literal("scope").then(net.minecraft.commands.Commands.literal("clean").executes(c->{VRConfig.SCOPES.set(true);VRConfig.SCOPES.save();Minecraft.getInstance().player.displayClientMessage(net.minecraft.network.chat.Component.literal("TaCZ-JYVR 0.2.0：倍镜使用完整世界画面（含实体）"),false);return 1;})).then(net.minecraft.commands.Commands.literal("capture").executes(c->VRScopeDebug.request())))
             .then(net.minecraft.commands.Commands.literal("casings")
                 .then(net.minecraft.commands.Commands.literal("lifetime").then(net.minecraft.commands.Commands.literal("off").executes(c->{VRConfig.TIMED.set(false);VRConfig.TIMED.save();return 1;})).then(net.minecraft.commands.Commands.argument("seconds",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(.1,3600)).executes(c->{VRConfig.SECONDS.set(com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"seconds"));VRConfig.TIMED.set(true);VRConfig.SECONDS.save();VRConfig.TIMED.save();return 1;})))
                 .then(net.minecraft.commands.Commands.literal("on").executes(c->setCasings(true)))
@@ -205,25 +238,31 @@ public final class VRClient {
                 .then(net.minecraft.commands.Commands.literal("on").executes(context->{setDebugBoxes(true);return 1;}))
                 .then(net.minecraft.commands.Commands.literal("off").executes(context->{setDebugBoxes(false);return 1;}))));
     }
+    private static int setCameraShake(boolean enabled){
+        if(enabled&&VRConfig.CAMERA_SHAKE_STRENGTH.get()<=0){VRConfig.CAMERA_SHAKE_STRENGTH.set(1.0);VRConfig.CAMERA_SHAKE_STRENGTH.save();}
+        VRCameraShake.clear();VRConfig.CAMERA_SHAKE.set(enabled);VRConfig.CAMERA_SHAKE.save();
+        var p=Minecraft.getInstance().player;
+        if(p!=null)p.displayClientMessage(net.minecraft.network.chat.Component.literal("开火镜头震动："+(enabled?"开，强度 "+VRConfig.CAMERA_SHAKE_STRENGTH.get():"关")),false);
+        return 1;
+    }
     private static int setCasings(boolean enabled){VRConfig.CASINGS.set(enabled);VRConfig.CASINGS.save();if(!enabled)VRCasings.clear();
         var p=Minecraft.getInstance().player;if(p!=null)p.displayClientMessage(net.minecraft.network.chat.Component.translatable(enabled?"jyvr.casings_on":"jyvr.casings_off"),true);return 1;}
     private static int showDebugStatus() {
         var p=Minecraft.getInstance().player;
         if(p!=null){p.displayClientMessage(debugStatus(),false);
-            if(p.getMainHandItem().getItem() instanceof IGun){var m=VRWeapon.get(p.getMainHandItem());
+            if(interactionGun().getItem() instanceof IGun){var m=VRWeapon.get(interactionGun());
                 String key=m.gated()?"reload_gate":m.loose()?"reload_loose":m.returnStroke()?"reload_cycle":m.motion()==WeaponMechanics.Motion.SLIDE?"reload_slide":"reload_magazine";
                 p.displayClientMessage(net.minecraft.network.chat.Component.translatable("jyvr."+key),false);}}
         return 1;
     }
     public static boolean renderingGun() { return renderingGun; }
-    public static boolean scopePass() { return "SCOPER".equals(pass()); }
+    public static boolean scopePass() { return ScopeSceneFrame.hand(pass()) >= 0; }
     public static boolean capturingScope;
-    public static boolean scopeScene(){return capturingScope||(scopePass()&&wantsScope());}
+    public static boolean scopeScene(){return capturingScope||wantsScope(pass());}
     public static boolean scopeLocalGun(ItemStack stack){
         if(!scopeScene())return false;
         var player=Minecraft.getInstance().player;if(player==null)return false;
-        var local=player.getMainHandItem();String key=VRServer.ID;
-        return stack==local||(stack.hasTag()&&local.hasTag()&&stack.getTag().hasUUID(key)&&local.getTag().hasUUID(key)&&stack.getTag().getUUID(key).equals(local.getTag().getUUID(key)));
+        return VRDualWield.sameGun(stack,player.getMainHandItem())||VRDualWield.sameGun(stack,player.getOffhandItem());
     }
     @SubscribeEvent public static void scopePlayer(net.minecraftforge.client.event.RenderPlayerEvent.Pre event){
         if(event.getEntity()==Minecraft.getInstance().player&&scopeScene())event.setCanceled(true);
@@ -232,22 +271,37 @@ public final class VRClient {
         if(scopeScene())event.setCanceled(true);
     }
     public static boolean wantsScope() {
+        return wantsScope(InteractionHand.MAIN_HAND)||wantsScope(InteractionHand.OFF_HAND);
+    }
+    public static boolean wantsScope(String pass) {
+        int hand=ScopeSceneFrame.hand(pass);
+        return hand>=0 && wantsScope(InteractionHand.values()[hand]);
+    }
+    public static boolean wantsScope(InteractionHand hand) {
         var p = Minecraft.getInstance().player;
-        if (!active() || !VRConfig.SCOPES.get() || !aiming || p == null || !(p.getMainHandItem().getItem() instanceof IGun g)) return false;
-        ItemStack s = p.getMainHandItem();
+        if (!active() || !VRConfig.SCOPES.get() || !VRScopes.aiming(hand) || p == null) return false;
+        ItemStack s = p.getItemInHand(hand);
+        if (!(s.getItem() instanceof IGun g)) return false;
         var id = g.getAttachmentId(s, AttachmentType.SCOPE);
         if (com.tacz.guns.api.DefaultAssets.isEmptyAttachmentId(id)) id = g.getBuiltInAttachmentId(s, AttachmentType.SCOPE);
         return TimelessAPI.getClientAttachmentIndex(id).map(index -> index.isScope() && index.getAttachmentModel()!=null && index.getAttachmentModel().isMagnifiedView(scopeViewIndex(s,index))).orElse(false);
     }
+    public static ItemStack scopeGun() {
+        var p=Minecraft.getInstance().player; int hand=ScopeSceneFrame.hand(pass());
+        return p==null||hand<0?ItemStack.EMPTY:p.getItemInHand(InteractionHand.values()[hand]);
+    }
     public static void addScopePass(List<Object> passes) {
-        if (!wantsScope()) return;
         try {
-            Object pass = Class.forName("org.vivecraft.api.client.data.RenderPass").getField("SCOPER").get(null);
-            passes.remove(pass); passes.add(0, pass); // current-frame texture, never the last eye's framebuffer
+            for (InteractionHand hand:InteractionHand.values()) {
+                if (!wantsScope(hand)) continue;
+                Object pass = Class.forName("org.vivecraft.api.client.data.RenderPass").getField(ScopeSceneFrame.pass(hand.ordinal())).get(null);
+                passes.remove(pass); passes.add(0, pass);
+            }
         } catch (ReflectiveOperationException e) { VivecraftAccess.warn(e); }
     }
     public static int scopeTexture() {
-        return wantsScope()&&!capturingScope ? ScopeSceneFrame.texture() : -1;
+        InteractionHand hand=renderingOffhand?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND;
+        return wantsScope(hand)&&!scopeScene() ? ScopeSceneFrame.texture(hand.ordinal()) : -1;
     }
     public static Matrix4f pathMatrix(List<BedrockPart> path) {
         PoseStack p = new PoseStack();
@@ -318,17 +372,13 @@ public final class VRClient {
         }
         return modelToHand(model,gun).mul(target);
     }
-    private static Vec3 eyeTarget(ItemStack gun,VivecraftAccess.Pose pose){
-        Vector3f local=aimingViewInHand(gun).getTranslation(new Vector3f());pose.main().rotation().transform(local);
-        return pose.main().position().add(new Vec3(local).scale(worldScale()));
-    }
     public static boolean hideAimingHud(){
-        var mc=Minecraft.getInstance();return OpticMath.hideHud(active(),mc.player!=null&&mc.player.getMainHandItem().getItem() instanceof IGun,aiming,mc.screen!=null,VRConfig.HIDE_AIMING_HUD.get());
+        var mc=Minecraft.getInstance();return OpticMath.hideHud(active(),mc.player!=null&&(mc.player.getMainHandItem().getItem() instanceof IGun||mc.player.getOffhandItem().getItem() instanceof IGun),VRScopes.anyAiming(),mc.screen!=null,VRConfig.HIDE_AIMING_HUD.get());
     }
     public static float scopeFocal(float zoom){
-        var player=Minecraft.getInstance().player;
-        if(player!=null&&player.getMainHandItem().getItem() instanceof IGun g){
-            var gun=player.getMainHandItem();var id=g.getAttachmentId(gun,AttachmentType.SCOPE);
+        var gun=scopeGun();
+        if(gun.getItem() instanceof IGun g){
+            var id=g.getAttachmentId(gun,AttachmentType.SCOPE);
             if(com.tacz.guns.api.DefaultAssets.isEmptyAttachmentId(id))id=g.getBuiltInAttachmentId(gun,AttachmentType.SCOPE);
             var index=TimelessAPI.getClientAttachmentIndex(id);
             if(index.isPresent()&&index.get().getAttachmentModel()!=null){
@@ -347,15 +397,15 @@ public final class VRClient {
     public static boolean canInteract(boolean spatial) {
         var mc = Minecraft.getInstance(); var player = mc.player;
         if (!manual() || player == null || !player.isAlive() || player.isSpectator() || mc.screen != null ||
-            !(player.getMainHandItem().getItem() instanceof IGun)) return false;
-        ItemStack off = player.getOffhandItem();
+            !(interactionGun().getItem() instanceof IGun)) return false;
+        ItemStack off = VRHands.free(player);
         if (!off.isEmpty()) return false;
         if (!heldMagazine().isEmpty()) return true;
         if (!spatial) return true;
-        var p = pose(false);
+        var p = interactionPose(false);
         if (p == null) return false;
         Vec3 relative = relative(p);
-        boolean gun=magazineShape(player.getMainHandItem()).touches(relative) || boltShape(player.getMainHandItem()).touches(relative) || VRWeaponRig.contact(player.getMainHandItem(),true).touches(relative) || VRWeaponRig.contact(player.getMainHandItem(),false).touches(relative);
+        boolean gun=magazineShape(interactionGun()).touches(relative) || boltShape(interactionGun()).touches(relative) || VRWeaponRig.contact(interactionGun(),true).touches(relative) || VRWeaponRig.contact(interactionGun(),false).touches(relative);
         if (pull.stage()==InteractionGate.Stage.PULLING || racking) return true;
         double y = (p.head().position().y-p.off().position().y)/worldScale();
         boolean belt = y > .45 && y < 1.15 && Math.hypot(p.head().position().x-p.off().position().x,p.head().position().z-p.off().position().z)/worldScale() < .65;
@@ -363,7 +413,7 @@ public final class VRClient {
     }
     @SubscribeEvent public static void preventBlockAttack(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
         var player = Minecraft.getInstance().player;
-        if (active() && player != null && player.getMainHandItem().getItem() instanceof IGun && e.isAttack()) {
+        if (active() && VRHands.armed(player) && e.isAttack()) {
             e.setCanceled(true); e.setSwingHand(false);
         }
     }
@@ -382,7 +432,7 @@ public final class VRClient {
         var p = Minecraft.getInstance().player;
         if (p == null || gunIdentity == null || cooldown > 0) return;
         if(action==VRActionMessage.RACK){pendingRack=++rackSequence;if(pendingRack==0)pendingRack=++rackSequence;pendingRackTicks=40;}
-        NetworkHandler.CHANNEL.sendToServer(new VRActionMessage(p.getInventory().selected, gunIdentity, action,action==VRActionMessage.RACK?pendingRack:0));
+        NetworkHandler.CHANNEL.sendToServer(new VRActionMessage(p.getInventory().selected, actionHand.ordinal(), gunIdentity, action,action==VRActionMessage.RACK?pendingRack:0));
         cooldown = 8;
     }
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -391,28 +441,31 @@ public final class VRClient {
         var mc = Minecraft.getInstance(); var p = mc.player;
         while(DEBUG_BOXES.consumeClick())setDebugBoxes(!VRConfig.DEBUG_BOXES.get());
         if (!active() || p == null || !p.isAlive() || p.isSpectator() || mc.screen != null || mc.isPaused() ||
-            !(p.getMainHandItem().getItem() instanceof IGun g)) { reset(); return; }
+            !(interactionGun().getItem() instanceof IGun g)) { reset(); return; }
         if(VRConfig.DEBUG_BOXES.get() && p.tickCount%40==0)p.displayClientMessage(debugStatus(),true);
-        ItemStack s = p.getMainHandItem();
+        ItemStack s = interactionGun();
         if (!s.hasTag() || !s.getTag().hasUUID(VRServer.ID)) { reset(); return; }
         UUID id = s.getTag().getUUID(VRServer.ID);
-        if (owner != p || !id.equals(gunIdentity)) { reset(); owner = p; gunIdentity = id; held = GRAB.isDown() || VRInput.gripping; }
-        var pose = pose(false);
+        if (owner != p || !id.equals(gunIdentity) || actionHand!=gunHand()) { reset(); owner = p; gunIdentity = id; actionHand=gunHand(); held = VRInput.grabDown();
+            if(s.getTag().getBoolean(VRServer.RACK_OPEN)&&VRWeapon.get(s).returnStroke()){
+                rackStroke=VRWeaponRig.stroke(s);boltPull=lastBoltPull=rackStroke.travel();
+                rackGesture.update(boltPull,0,rackStroke.travel(),true,false);rackGesture.consumeOpened();rackReturning=true;
+            }
+        }
+        var pose = interactionPose(false);
         if (pose == null) { reset(); return; }
-        com.tacz.guns.client.input.ShootKey.shootControllerTick(mc.options.keyAttack.isDown());
+        com.tacz.guns.client.input.ShootKey.shootControllerTick(gunHand()==InteractionHand.MAIN_HAND&&mc.options.keyAttack.isDown());
         if (cooldown > 0) cooldown--;
         if(pendingRack!=0){
             if(--pendingRackTicks<=0){pendingRack=0;rackFailed();p.displayClientMessage(net.minecraft.network.chat.Component.literal("上膛确认超时，请重新操作"),true);}
-            else if(pendingRackTicks%6==0)NetworkHandler.CHANNEL.sendToServer(new VRActionMessage(p.getInventory().selected,gunIdentity,VRActionMessage.RACK,pendingRack));
+            else if(pendingRackTicks%6==0)NetworkHandler.CHANNEL.sendToServer(new VRActionMessage(p.getInventory().selected,actionHand.ordinal(),gunIdentity,VRActionMessage.RACK,pendingRack));
         }
-        Vec3 idealEye = eyeTarget(s,pose);
-        double eyeDistance = idealEye.distanceTo(pose.head().position()) / worldScale();
-        boolean nextAim = InteractionGate.aiming(aiming, eyeDistance,
-            pose.main().direction().dot(pose.head().direction()), VRConfig.AIM_DISTANCE.get());
+        boolean nextAim = gunHand()==InteractionHand.MAIN_HAND&&VRScopes.aiming(InteractionHand.MAIN_HAND);
         var op = IClientPlayerGunOperator.fromLocalPlayer(p);
         if (op.isAim() != nextAim) op.aim(nextAim);
         aiming = nextAim;
-        if (!manual() || !p.getOffhandItem().isEmpty()) {heldPose=previousHeldPose=null;geometry=null;return;}
+        if(VRGunGeometry.supported(gunHand())){held=VRInput.grabDown();return;}
+        if (!manual() || !VRHands.free(p).isEmpty()) {heldPose=previousHeldPose=null;geometry=null;return;}
         while (ReloadKey.RELOAD_KEY.consumeClick()) {}
         lastMagazinePull=magazinePull;lastBoltPull=boltPull;
         if (settleTicks>0) settleTicks--;
@@ -426,7 +479,7 @@ public final class VRClient {
             settleTicks=4;p.playSound(net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,.25f,1.8f);
         } else if (!lastDetached && detached) p.playSound(net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,.2f,1.7f);
         lastDetached=detached;
-        boolean pressed=GRAB.isDown() || VRInput.gripping, rising=pressed&&!held, released=!pressed&&held;held=pressed;
+        boolean pressed=VRInput.grabDown(), rising=pressed&&!held, released=!pressed&&held;held=pressed;
         Vec3 off=relative(pose);
         VRRig.Shape magazine=magazineShape(s),bolt=boltShape(s);
         boolean near=!mechanics.loose()&&magazine.touches(off);
@@ -515,6 +568,9 @@ public final class VRClient {
                 float along=(float)delta.dot(rackStroke.axis());
                 float side=(float)delta.subtract(rackStroke.axis().scale(along)).length();
                 boolean complete=rackGesture.update(along,side,rackStroke.travel(),mechanics.returnStroke(),released);
+                if(rackGesture.consumeOpened()&&mechanics.returnStroke()){
+                    NetworkHandler.CHANNEL.sendToServer(new VRActionMessage(p.getInventory().selected,actionHand.ordinal(),gunIdentity,VRActionMessage.RACK_OPEN));
+                }
                 rackReturning=rackGesture.returning();boltPull=rackGesture.position();
                 if(complete){
                     // Queue completion even if a preceding magazine operation still has its local cooldown.
@@ -526,32 +582,46 @@ public final class VRClient {
 
     }
     public static void render(GunDisplayInstance display, ItemStack s, int light) {
+        render(display,s,light,InteractionHand.MAIN_HAND);
+    }
+    public static void render(GunDisplayInstance display,ItemStack s,int light,InteractionHand hand) {
         if (scopePass() || pose(true) == null) return;
 
         var model = display.getGunModel();
         PoseStack pose;
-        try { pose=handRenderSpace(InteractionHand.MAIN_HAND); }
+        try { pose=handRenderSpace(hand); }
         catch(ReflectiveOperationException e){VivecraftAccess.warn(e);return;}
         PoseStack handSpace=new PoseStack();handSpace.mulPoseMatrix(pose.last().pose());handSpace.last().normal().set(pose.last().normal());
         // Desktop draw/reload/root animations must never move the controller anchor or magazine socket.
         VRRig.stabilize(model);
-        pose.mulPoseMatrix(VRRecoil.offset(s));pose.mulPoseMatrix(modelToHand(model,s));
+        Matrix4f recoil=VRRecoil.offset(s,hand);
+        pose.mulPoseMatrix(recoil);pose.mulPoseMatrix(modelToHand(model,s));
         pose.last().normal().set(new org.joml.Matrix3f(pose.last().pose()).invert().transpose());
         boolean hands = model.getRenderHand();
         float partial=Minecraft.getInstance().getFrameTime();
         Vec3 delta=lastMagazinePull.lerp(magazinePull,partial);
         if (settleTicks>0) delta=delta.add(0,-.008*(settleTicks/4.0),0);
-        Runnable restoreMag=VRWeapon.get(s).loose()?()->{}:VRRig.move(model,s,model.getVRMagazinePath(),delta);
+        boolean interactive=hand==gunHand();
+        Runnable restoreMag=!interactive||VRWeapon.get(s).loose()?()->{}:VRRig.move(model,s,model.getVRMagazinePath(),delta);
         float slide=net.minecraft.util.Mth.lerp(partial,lastBoltPull,boltPull);
-        Runnable restoreBolt=VRWeaponRig.animate(model,s,slide,net.minecraft.util.Mth.lerp(partial,lastOpenAmount,openAmount),rackReturning);
-        renderingGun = true;
+        boolean passive=!interactive;
+        boolean offOpen=passive&&s.hasTag()&&s.getTag().getBoolean(VRServer.RACK_OPEN);
+        Runnable restoreBolt=VRWeaponRig.animate(display,s,passive?(offOpen?VRWeaponRig.stroke(s).travel():0):slide,
+            passive?(VRServer.open(s)?1:0):net.minecraft.util.Mth.lerp(partial,lastOpenAmount,openAmount),passive?offOpen:rackReturning);
+        renderingGun = true;renderingOffhand=hand==InteractionHand.OFF_HAND;
         try {
             model.setRenderHand(false);
             RenderType type = display.enablesTransparency() ? RenderType.entityTranslucent(display.getModelTexture()) : RenderType.entityCutout(display.getModelTexture());
-            model.render(pose,s,ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,type,light,OverlayTexture.NO_OVERLAY);
+            boolean left=Minecraft.getInstance().player.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT;
+            if(hand==InteractionHand.OFF_HAND)left=!left;
+            Matrix4f muzzle=VRGunGeometry.capture(display,s,hand,recoil);
+            model.render(pose,s,left?ItemDisplayContext.FIRST_PERSON_LEFT_HAND:ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,type,light,OverlayTexture.NO_OVERLAY);
+            VRMuzzleFlash.render(display,s,handSpace,muzzle);
         } finally {
-            restoreBolt.run();restoreMag.run();renderingGun = false; model.setRenderHand(hands); model.cleanAnimationTransform();
+            restoreBolt.run();restoreMag.run();renderingGun = false;renderingOffhand=false; model.setRenderHand(hands); model.cleanAnimationTransform();
         }
+        if(VRConfig.DEBUG_BOXES.get())VRDebugRenderer.support(handSpace,hand);
+        if(!interactive)return;
         if(VRConfig.DEBUG_BOXES.get() && mainRig.ensure(s))geometry=mainRig.geometry(VRServer.detached(s) || extractionPose!=null);
         renderHeld(handSpace,light);
         renderLooseRound(light);
@@ -559,7 +629,7 @@ public final class VRClient {
     }
     private static void renderLooseRound(int light){
         ItemStack held=heldMagazine();if(held.isEmpty()||!held.hasTag()||!held.getTag().getBoolean("LooseRound"))return;
-        try{PoseStack pose=handRenderSpace(InteractionHand.OFF_HAND);
+        try{PoseStack pose=handRenderSpace(freeHand());
             VRLooseRound.render(pose,handBuffers,held);
         }catch(ReflectiveOperationException ex){VivecraftAccess.warn(ex);}
     }

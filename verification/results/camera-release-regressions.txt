@@ -1,0 +1,14 @@
+PASS CameraShakeRegression: 8061 assertions (type strength, both hands, support, recovery, reset, sustained fire bounds)
+PASS ShotDirectionRegression: 6006 assertions; independent, opposite and vertical controller aim
+PASS SwapLatchRegression: single press, cooldown, trigger release and reset
+PASS ShotFeedbackRegression: 1572 assertions (recoil, early ejection, independent triggers and charge modes)
+PASS RackGestureRegression: held closure, released open action, regrip, short/side strokes, single completion, ammo conservation.
+PASS WeaponMechanicsRegression 202981 checks
+PASS: 157 hand-render routing assertions. Includes Vivecraft third-person item transforms and reversed-hand transforms; not a headset rendering test.
+PASS: 23062 core state/ammunition checks. No Forge or headset integration covered.
+PASS DualScopeRegression: 42 assertions; both hands, off-only, either pass order and fresh-frame publication
+PASS ShotContextRegression: separate players, nested scopes, exceptions and deferred burst isolation
+PASS OffhandAnimationRegression: 26 assertions; real Deagle/default Lua, empty/refill cycles, shot tracks and closure isolation
+PASS BulletRenderRegression: 5201 assertions; actual renderer with recording assets, model/tracer isolation, both eye transforms, desktop fallback
+OpenGL: NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2
+PASS ShotBlurGLRegression: 16819 assertions; shader link, eye isolation, edge blur and single-lobe projectile highlights

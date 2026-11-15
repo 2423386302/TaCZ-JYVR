@@ -45,8 +45,13 @@ public enum InaccuracyType {
      */
     public static InaccuracyType getInaccuracyType(LivingEntity livingEntity) {
         float aimingProgress = IGunOperator.fromLivingEntity(livingEntity).getSynAimingProgress();
+        return getInaccuracyType(livingEntity,aimingProgress == 1.0f);
+    }
+
+    /** Allows tracked guns to supply the aiming state of their own hand. */
+    public static InaccuracyType getInaccuracyType(LivingEntity livingEntity,boolean aiming) {
         // 瞄准优先级最高
-        if (aimingProgress == 1.0f) {
+        if (aiming) {
             return InaccuracyType.AIM;
         }
         // MOJANG 的奇妙设计，趴下的姿势名称是 SWIMMING

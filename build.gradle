@@ -24,7 +24,7 @@ apply plugin: 'eclipse'
 apply plugin: 'org.spongepowered.mixin'
 apply plugin: 'java'
 
-version = "0.1.0"
+version = "0.2.0"
 // 版本号，正式发布需要修改这一行
 //version = FORMAT.format(new Date())
 group = "com.tacz"
@@ -32,7 +32,7 @@ archivesBaseName = "TaCZ-JYVR"
 // The distributable includes the embedded libraries.
 tasks.withType(Jar).configureEach {
     if (name == "jar") archiveClassifier.set("slim")
-    if (name == "jarJar") archiveFileName.set("TaCZ-JYVR-" + project.version + ".jar")
+    if (name == "jarJar") archiveFileName.set("TaCZ-JYVR-Forge-" + project.version + "-mc1.20.1.jar")
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -226,4 +226,12 @@ java {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// Classpath for real model/animation/packet regressions; no game launch required.
+tasks.register('writeVerificationClasspath') {
+    doLast {
+        project.file('build').mkdirs()
+        project.file('build/verification-classpath.txt').text = sourceSets.main.runtimeClasspath.asPath
+    }
 }

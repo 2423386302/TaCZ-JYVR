@@ -1,0 +1,1 @@
+PASS Fabric 0.19.3 / MC 1.21.1 client reached title screen; all JYVR Vivecraft target classes transformed; VR shaders loaded; CustomData mutation/copy/save/load passed. No headset interaction tested.

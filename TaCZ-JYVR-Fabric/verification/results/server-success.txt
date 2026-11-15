@@ -1,0 +1,1 @@
+PASS Fabric game server: 16 actual gun checks; offhand fire/timebase/ammo separation; dual spread; manual bolt opening and mirrored magazine transfer; deterministic simulated tracking, no headset.

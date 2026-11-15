@@ -32,6 +32,7 @@ public class ScriptManager extends SimplePreparableReloadListener< List<Map.Entr
     private static final Marker MARKER = MarkerManager.getMarker("ScriptLoader");
     private Globals globals;
     private final Map<String, LuaTable> scriptMap = Maps.newHashMap();
+    private final Map<String, String> scriptSources = Maps.newHashMap();
     private final FileToIdConverter filetoidconverter;
     private final List<LuaLibrary> libraries;
 
@@ -45,6 +46,7 @@ public class ScriptManager extends SimplePreparableReloadListener< List<Map.Entr
     protected List<Map.Entry<String, Supplier<LuaTable>>> prepare(ResourceManager pResourceManager, ProfilerFiller pProfiler) {
         // 初始化 globals
         initGlobals();
+        scriptSources.clear();
         // 打包加载函数，设置 globals 的 preload
         List<Map.Entry<String, Supplier<LuaTable>>> output = new ArrayList<>();
         for(Map.Entry<ResourceLocation, Resource> entry : filetoidconverter.listMatchingResources(pResourceManager).entrySet()) {
@@ -77,7 +79,9 @@ public class ScriptManager extends SimplePreparableReloadListener< List<Map.Entr
                     return loaded;
                 }
                 try (Reader reader = resource.openAsReader()) {
-                    LuaValue chunk = globals.load(reader, moduleName);
+                    String source = com.google.common.io.CharStreams.toString(reader);
+                    scriptSources.put(moduleName, source);
+                    LuaValue chunk = globals.load(source, moduleName);
                     loaded = chunk.call().checktable(1);
                     return loaded;
                 } catch (IllegalArgumentException | IOException | JsonParseException | LuaError jsonparseexception) {
@@ -102,6 +106,14 @@ public class ScriptManager extends SimplePreparableReloadListener< List<Map.Entr
 
     public LuaTable getScript(ResourceLocation id) {
         return scriptMap.get(getModuleName(id));
+    }
+
+    /** A runtime owns all script tables, including modules loaded with require(). */
+    public LuaTable createIsolatedScript(ResourceLocation id) {
+        if (!scriptSources.containsKey(getModuleName(id))) return null;
+        Globals isolated = secureStandardGlobals();
+        if (libraries != null) libraries.forEach(library -> library.install(isolated));
+        return IsolatedLuaScripts.load(isolated, scriptSources, getModuleName(id));
     }
 
     private static Globals secureStandardGlobals() {

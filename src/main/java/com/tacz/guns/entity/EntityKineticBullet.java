@@ -147,6 +147,9 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     private float armorIgnore;
     private float headShot;
     private float shotDamageMultiplier = 1f;
+    private ItemStack jyvr$sourceGun;
+    private ShooterDataHolder jyvr$sourceData;
+    private boolean jyvr$trackedShot;
 
     public EntityKineticBullet(EntityType<? extends Projectile> type, Level worldIn) {
         super(type, worldIn);
@@ -173,6 +176,10 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         this.setOwner(throwerIn);
         // gunId 提前赋值，以让 modifyProperty 可以在构造函数中运行
         this.gunId = gunId;
+        if(gunItem==throwerIn.getOffhandItem()){
+            this.jyvr$sourceGun=gunItem.copy();
+            this.jyvr$sourceData=IGunOperator.fromLivingEntity(throwerIn).getDataHolder();
+        }
         AttachmentCacheProperty cacheProperty = Objects.requireNonNull(IGunOperator.fromLivingEntity(throwerIn).getCacheProperty());
         float armorIgnore = modifyProperty(GunProperties.ARMOR_IGNORE, Float.class, cacheProperty.getCache(GunProperties.ARMOR_IGNORE));
         float headshot = modifyProperty(GunProperties.HEADSHOT_MULTIPLIER, Float.class, cacheProperty.getCache(GunProperties.HEADSHOT_MULTIPLIER));
@@ -220,11 +227,13 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         if (!worldIn.isClientSide && throwerIn instanceof net.minecraft.world.entity.player.Player vrPlayer) {
             var vrPose = com.tacz.guns.compat.jyvr.VivecraftAccess.serverPose(vrPlayer);
             if (vrPose != null) {
-                var muzzle = vrPose.main().position().add(vrPose.main().direction().scale(0.15));
+                this.jyvr$trackedShot=true;
+                var shot = com.tacz.guns.compat.jyvr.VRGunPoseServer.shot(vrPlayer,gunItem,vrPose);
+                var muzzle = shot.muzzle();
                 var obstruction = worldIn.clip(new net.minecraft.world.level.ClipContext(vrPlayer.getEyePosition(), muzzle,
                     net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, vrPlayer));
                 if (obstruction.getType() == net.minecraft.world.phys.HitResult.Type.MISS) this.setPos(muzzle);
-                else this.setPos(obstruction.getLocation().subtract(vrPose.main().direction().scale(0.02)));
+                else this.setPos(obstruction.getLocation().add(Vec3.atLowerCornerOf(obstruction.getDirection().getNormal()).scale(0.02)));
             }
         }
         this.startPos = this.position();
@@ -381,6 +390,20 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         this.setXRot((float)(Mth.atan2(vec3.y, d0) * (double)(180F / (float)Math.PI)));
         this.yRotO = this.getYRot();
         this.xRotO = this.getXRot();
+    }
+
+    /**
+     * Vivecraft mixes into Projectile.shootFromRotation and replaces its angles with getAimDir(true).
+     * Tracked TaCZ shots already have a specific hand's aim; calling that inherited method loses it.
+     * Keep vanilla spread and inherited shooter velocity, but do not enter that angle override.
+     */
+    @Override
+    public void shootFromRotation(Entity shooter,float pitch,float yaw,float roll,float velocity,float inaccuracy){
+        if(!jyvr$trackedShot){super.shootFromRotation(shooter,pitch,yaw,roll,velocity,inaccuracy);return;}
+        var direction=com.tacz.guns.compat.jyvr.ShotDirection.direction(pitch,yaw,roll);
+        this.shoot(direction.x(),direction.y(),direction.z(),velocity,inaccuracy);
+        Vec3 movement=shooter.getDeltaMovement();
+        this.setDeltaMovement(this.getDeltaMovement().add(movement.x,shooter.onGround()?0:movement.y,movement.z));
     }
 
     public void shootFromRotation(Entity pShooter, float pX, float pY, float pZ, float pVelocity, Vector2d vector2d) {
@@ -554,9 +577,9 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
      */
     private <T> T modifyProperty(String id, Class<T> type, T original) {
         if (getOwner() instanceof LivingEntity shooter) {
-            ItemStack gun = shooter.getMainHandItem();
+            ItemStack gun = jyvr$sourceGun!=null?jyvr$sourceGun:shooter.getMainHandItem();
             if (gun.getItem() instanceof AbstractGunItem gunInterface && Objects.equals(this.gunId, gunInterface.getGunId(gun))) {
-                ShooterDataHolder dataHolder = IGunOperator.fromLivingEntity(shooter).getDataHolder();
+                ShooterDataHolder dataHolder = jyvr$sourceData!=null?jyvr$sourceData:IGunOperator.fromLivingEntity(shooter).getDataHolder();
                 return gunInterface.modifyProperty(dataHolder, gun, shooter, id, type, original);
             }
         }

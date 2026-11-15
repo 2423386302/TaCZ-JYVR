@@ -19,6 +19,19 @@ public final class VRDebugRenderer extends RenderType {
     private static final RenderType EDGE=create("jyvr_collision_edge",DefaultVertexFormat.POSITION_COLOR_NORMAL,VertexFormat.Mode.LINES,262144,false,false,
         CompositeState.builder().setShaderState(RENDERTYPE_LINES_SHADER).setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(NO_CULL).setDepthTestState(NO_DEPTH_TEST).setWriteMaskState(COLOR_WRITE).createCompositeState(false));
     private static final int[] FACES={0,1,3,2,4,6,7,5,0,4,5,1,2,3,7,6,0,2,6,4,1,5,7,3};
+    private static MultiBufferSource.BufferSource supportBuffers;
+    public static void support(PoseStack stack,net.minecraft.world.InteractionHand hand){
+        var shape=VRGunGeometry.shape(hand);if(shape.boxes().isEmpty())return;
+        if(supportBuffers==null)supportBuffers=MultiBufferSource.immediate(new BufferBuilder(8192));
+        boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST),held=VRGunGeometry.supported(hand);
+        try{
+            for(boolean fill:new boolean[]{true,false}){
+                RenderSystem.disableDepthTest();var consumer=supportBuffers.getBuffer(fill?FILL:EDGE);
+                for(var b:shape.boxes())box(stack,consumer,fill,b.matrix(),b.min(),b.max(),held?.2f:0f,1f,held?.25f:1f,.25f);
+                supportBuffers.endBatch(fill?FILL:EDGE);
+            }
+        }finally{if(depth)RenderSystem.enableDepthTest();else RenderSystem.disableDepthTest();}
+    }
     public static void render(PoseStack stack,MultiBufferSource.BufferSource buffers,VRRig.Geometry geometry,List<MagazineCollision.Box> carried,MagazineCollision.Pose pose){
         boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         try {
@@ -33,8 +46,8 @@ public final class VRDebugRenderer extends RenderType {
                     box(stack,consumer,fill,m,new Vector3f(b.half()).negate(),b.half(),pose.blocked()?1f:.2f,pose.blocked()?.2f:1f,.15f,.22f);
                 }
                 var player=net.minecraft.client.Minecraft.getInstance().player;
-                if(player!=null){var gun=player.getMainHandItem();var mechanics=VRWeapon.get(gun);
-                    var tracking=VRClient.pose(false);
+                if(player!=null){var gun=VRClient.interactionGun();var mechanics=VRWeapon.get(gun);
+                    var tracking=VRClient.interactionPose(false);
                     var hand=tracking==null?new net.minecraft.world.phys.Vec3(100,100,100):VRClient.relative(tracking);
                     drawShape(stack,consumer,fill,VRClient.boltShape(gun),hand,1f,.45f,.06f);
                     if(mechanics.loose())drawShape(stack,consumer,fill,VRClient.loadingContact,hand,.15f,1f,.25f);

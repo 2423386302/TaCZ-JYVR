@@ -33,15 +33,17 @@ public final class VRCasings {
     public static void spawn(ItemStack gun,int count){
         var mc=Minecraft.getInstance();if(!VRClient.active()||!VRConfig.CASINGS.get()||mc.level==null||mc.player==null||count<=0||!(gun.getItem() instanceof IGun g))return;
         if(level!=mc.level){clear();level=mc.level;}
-        var held=mc.player.getMainHandItem();if(!held.hasTag()||!gun.hasTag()||!held.getTag().hasUUID(VRServer.ID)||!gun.getTag().hasUUID(VRServer.ID)||!held.getTag().getUUID(VRServer.ID).equals(gun.getTag().getUUID(VRServer.ID)))return;
+        boolean offhand=VRDualWield.sameGun(gun,mc.player.getOffhandItem());
+        if(!offhand&&!VRDualWield.sameGun(gun,mc.player.getMainHandItem()))return;
         var pose=VRClient.pose(false);var display=TimelessAPI.getGunDisplay(gun);var data=TimelessAPI.getClientGunIndex(g.getGunId(gun));
         if(pose==null||display.isEmpty()||data.isEmpty()||display.get().getGunModel()==null)return;
         var index=TimelessAPI.getClientAmmoIndex(data.get().getGunData().getAmmoId());if(index.isEmpty()||index.get().getShellModel()==null||index.get().getShellTextureLocation()==null)return;
         var model=display.get().getGunModel();var path=model.getVRPartPath("shell");
         if(path==null)path=model.getVRPartPath("shell_ejection");
         if(path==null)path=model.getVRPartPath(VRWeapon.get(gun).portBone());
-        Matrix4f frame=new Matrix4f().rotation(pose.main().rotation()).scale(VRClient.worldScale()).mul(VRWeaponRig.frame(model,gun,path));
-        Vec3 origin=pose.main().position().add(new Vec3(frame.getTranslation(new Vector3f())));frame.setTranslation(0,0,0);
+        var hand=offhand?pose.off():pose.main();
+        Matrix4f frame=new Matrix4f().rotation(hand.rotation()).scale(VRClient.worldScale()).mul(VRWeaponRig.frame(model,gun,path));
+        Vec3 origin=hand.position().add(new Vec3(frame.getTranslation(new Vector3f())));frame.setTranslation(0,0,0);
         var settings=display.get().getShellEjection();
         Vector3f speed=settings==null?new Vector3f(3,2,0):new Vector3f(settings.getInitialVelocity());
         Vector3f random=settings==null?new Vector3f(.5f,.5f,.3f):new Vector3f(settings.getRandomVelocity());

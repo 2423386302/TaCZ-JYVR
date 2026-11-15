@@ -14,9 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class JYVRDataMixin {
     @Inject(method = "getEye", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private void jyvr$scopeCamera(@Coerce Object pass, CallbackInfoReturnable<Object> cir) {
-        if ("SCOPER".equals(String.valueOf(pass)) && VRClient.wantsScope()) {
+        if (VRClient.wantsScope(String.valueOf(pass))) {
             try {
-                Object pose=com.tacz.guns.compat.jyvr.VRScopeCamera.create(this);
+                Object pose=com.tacz.guns.compat.jyvr.VRScopeCamera.create(this,com.tacz.guns.compat.jyvr.ScopeSceneFrame.hand(String.valueOf(pass)));
                 if(pose!=null)cir.setReturnValue(pose);
             } catch (ReflectiveOperationException e) { VivecraftAccess.warn(e); }
         }

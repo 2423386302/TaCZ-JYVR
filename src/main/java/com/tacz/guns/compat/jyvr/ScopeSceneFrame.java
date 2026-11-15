@@ -1,11 +1,22 @@
 package com.tacz.guns.compat.jyvr;
 
-/** Published only after the telescope world view, including its entity rendering, returns.
- * Render-thread only. The eyes may reuse the completed color texture for the rest of this frame. */
+/** Render-thread publication, after world AND entity composition. One texture per logical hand. */
 public final class ScopeSceneFrame {
-    private static int completed = -1;
+    private static final int[] completed = {-1, -1};
     private ScopeSceneFrame() {}
-    public static void begin() { completed = -1; }
-    public static void complete(int texture) { completed = texture > 0 ? texture : -1; }
-    public static int texture() { return completed; }
+    // Controller 0/1 are logical main/off; reverseHands is applied by Vivecraft itself.
+    public static int hand(String pass) {
+        return "SCOPER".equals(pass)?0:"SCOPEL".equals(pass)?1:-1;
+    }
+    public static String pass(int hand) {
+        if(hand<0||hand>1)throw new IllegalArgumentException("Invalid scope hand");
+        return hand==0?"SCOPER":"SCOPEL";
+    }
+    public static void begin() { completed[0]=completed[1]=-1; }
+    public static void complete(int hand,int texture) {
+        if(hand>=0&&hand<2)completed[hand]=texture>0?texture:-1;
+    }
+    public static int texture(int hand) { return hand>=0&&hand<2?completed[hand]:-1; }
+    public static void complete(int texture) { complete(0,texture); }
+    public static int texture() { return texture(0); }
 }

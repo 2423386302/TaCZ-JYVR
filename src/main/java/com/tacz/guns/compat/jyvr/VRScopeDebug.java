@@ -20,7 +20,7 @@ public final class VRScopeDebug {
         var mc=Minecraft.getInstance();int bound=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
         try(var img=new com.mojang.blaze3d.platform.NativeImage(w,h,false)){
             org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D,tex);img.downloadTexture(0,true);img.flipY();
-            var dir=mc.gameDirectory.toPath().resolve("screenshots");Files.createDirectories(dir);pair=System.currentTimeMillis();pairEye=pass.equals("SCOPER")?"LEFT":pass;var file=dir.resolve("jyvr-scope-"+pair+"-"+pass+"-source.png");img.writeToFile(file.toFile());
+            var dir=mc.gameDirectory.toPath().resolve("screenshots");Files.createDirectories(dir);pair=System.currentTimeMillis();pairEye=ScopeSceneFrame.hand(pass)>=0?"LEFT":pass;var file=dir.resolve("jyvr-scope-"+pair+"-"+pass+"-source.png");img.writeToFile(file.toFile());
             if(mc.player!=null)mc.player.displayClientMessage(Component.literal("已保存镜内采样原图："+file.getFileName()),false);
         }catch(Exception ex){com.tacz.guns.GunMod.LOGGER.warn("Scope source capture failed",ex);}finally{org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D,bound);}
     }

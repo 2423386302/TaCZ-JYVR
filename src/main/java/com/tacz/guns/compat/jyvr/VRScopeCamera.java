@@ -14,7 +14,7 @@ import java.lang.reflect.Field;
 public final class VRScopeCamera {
     private static Constructor<?> constructor;
     private static Field originField,scaleField,rotationField;
-    public static Object create(Object data)throws ReflectiveOperationException{
+    public static Object create(Object data,int handIndex)throws ReflectiveOperationException{
         Class<?> owner=Class.forName("org.vivecraft.client_vr.VRData");String device="org.vivecraft.client_vr.VRData$VRDevicePose";
         if(constructor==null){
             // Non-static inner class: implicit outer, followed by the explicit VRData argument.
@@ -22,10 +22,10 @@ public final class VRScopeCamera {
             originField=owner.getField("origin");scaleField=owner.getField("worldScale");rotationField=owner.getField("rotation_radians");
         }
         var player=Minecraft.getInstance().player;if(player==null)return null;
-        Object hand=VivecraftAccess.call(owner.getName(),"getController",data,new Class<?>[]{int.class},0);
+        Object hand=VivecraftAccess.call(owner.getName(),"getController",data,new Class<?>[]{int.class},handIndex);
         Vec3 position=(Vec3)VivecraftAccess.call(device,"getPosition",hand);
         Matrix4f handRotation=new Matrix4f((Matrix4fc)VivecraftAccess.call(device,"getMatrix",hand));
-        Matrix4f optic=VRClient.aimingViewInHand(player.getMainHandItem());
+        Matrix4f optic=VRClient.aimingViewInHand(player.getItemInHand(net.minecraft.world.InteractionHand.values()[handIndex]));
         float scale=scaleField.getFloat(data),yaw=rotationField.getFloat(data);
         if(!Float.isFinite(scale)||scale<=0||!Float.isFinite(yaw))return hand;
         Vector3f offset=handRotation.transformDirection(optic.getTranslation(new Vector3f())).mul(scale);

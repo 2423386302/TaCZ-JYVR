@@ -42,6 +42,8 @@ public class ClientSetupEvent {
         // 注册键位
         event.register(com.tacz.guns.compat.jyvr.VRClient.GRAB);
         event.register(com.tacz.guns.compat.jyvr.VRClient.DEBUG_BOXES);
+        event.register(com.tacz.guns.compat.jyvr.VRDualWieldClient.FIRE);
+        event.register(com.tacz.guns.compat.jyvr.VRDualWieldClient.SWAP);
         event.register(InspectKey.INSPECT_KEY);
         event.register(ReloadKey.RELOAD_KEY);
         event.register(ShootKey.SHOOT_KEY);

@@ -1,0 +1,19 @@
+PASS ShotDirectionRegression: 6006 assertions; independent, opposite and vertical controller aim
+PASS SwapLatchRegression: single press, cooldown, trigger release and reset
+PASS ShotFeedbackRegression: 1572 assertions (recoil, early ejection, independent triggers and charge modes)
+PASS RackGestureRegression: held closure, released open action, regrip, short/side strokes, single completion, ammo conservation.
+PASS WeaponMechanicsRegression 202981 checks
+PASS: 157 hand-render routing assertions. Includes Vivecraft third-person item transforms and reversed-hand transforms; not a headset rendering test.
+PASS: 23062 core state/ammunition checks. No Forge or headset integration covered.
+PASS DualScopeRegression: 42 assertions; both hands, off-only, either pass order and fresh-frame publication
+PASS GunPoseRegression: 76023 checks; per-hand muzzle/aim, scale, grip/release, gun categories and server scatter
+PASS GunPosePacketRegression: 15 checks; real network codec and malformed frame validation
+ai_awp muzzle=( 4.687E-3  9.887E-2 -1.590E+0) support=(-9.586E-2 -5.984E-2 -3.679E-1)
+deagle muzzle=(-5.983E-9  6.844E-2 -3.197E-1) support=(-7.338E-2 -1.040E-1  4.598E-2)
+m4a1 muzzle=(-8.770E-9  1.003E-1 -9.084E-1) support=(-1.097E-1 -1.635E-3 -3.776E-1)
+m700 muzzle=( 4.687E-3  1.200E-1 -1.207E+0) support=(-7.799E-2 -3.724E-2 -3.200E-1)
+PASS GunAnchorsRegression: 71 gun muzzles, 71 authored support poses, 768 checks; real models/controllers, no headset
+PASS VRMirrorRegression: 6045 checks; both-hand reload/rack coordinates, role transitions, dual controls, action packet codec
+PASS OffhandAnimationRegression: 26 assertions; real Deagle/default Lua, empty/refill cycles, shot tracks and closure isolation
+OpenGL: NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2
+PASS ShotBlurGLRegression: 16819 assertions; shader link, eye isolation, edge blur and single-lobe projectile highlights

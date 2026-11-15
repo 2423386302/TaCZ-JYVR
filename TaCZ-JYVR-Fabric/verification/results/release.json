@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "date": "2026-11-16",
+  "platform": "Fabric",
+  "minecraft": "1.21.1",
+  "jar": "TaCZ-JYVR-Fabric-0.2.0-mc1.21.1.jar",
+  "sha256": "3fe6a9590efbfdd6bac889c9053b2cafa508941e386f4d1af8c5ee523b6d9883",
+  "camera_assertions": 8061,
+  "physical_headset_tested": false,
+  "vr_runtime_tested": true,
+  "runtime_driver": "NULLVR",
+  "notes": "Renumbered release. Preserves Forge 0.3.1 / Fabric 0.4.1 functionality and fixes."
+}

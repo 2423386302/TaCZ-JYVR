@@ -1,0 +1,1 @@
+PASS Vivecraft NULLVR stereo runtime: 532 native hand matrix comparisons; 264 rotated eye checks; left/right frames=133/133; 268 production gun render returns; 70 real gun flash fixtures (68 renew); both-eye blur executed; camera projection frames=192, identical stereo pairs=96; Netty-thread logout queued and GL target released safely. No physical headset.

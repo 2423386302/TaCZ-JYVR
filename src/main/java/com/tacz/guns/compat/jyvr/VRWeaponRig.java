@@ -82,11 +82,14 @@ public final class VRWeaponRig {
         try{delta=VRClient.modelToHand(model,gun).mul(VRClient.pathMatrix(path)).mul(before.invert());}finally{restore.run();}
         return new VRRig.Shape(shape.boxes().stream().map(b->new VRRig.Box(new Matrix4f(delta).mul(b.matrix()),b.min(),b.max())).toList(),delta.transformPosition(new Vector3f(shape.center())));
     }
-    public static Runnable animate(BedrockGunModel model,ItemStack gun,float pull,float open,boolean returning){
-        var m=VRWeapon.get(gun);var plan=VRActionAnimation.get(model,gun,false);
+    public static Runnable animate(com.tacz.guns.client.resource.GunDisplayInstance display,ItemStack gun,float pull,float open,boolean returning){
+        var model=display.getGunModel();var machine=display.getAnimationStateMachine();
+        var controller=machine==null?null:machine.getAnimationController();
+        // Plans contain bone listeners, so the cache must use THIS hand's controller and model.
+        var plan=VRActionAnimation.get(model,gun,false,controller);
         Runnable action=()->{};
         if(pull>.0001f)action=plan.available()?plan.apply(pull/stroke(gun).travel(),returning):VRRig.move(model,gun,model.getVRActionPath(gun),new Vec3(0,0,pull));
-        Runnable gate=VRActionAnimation.get(model,gun,true).apply(open,false);
+        Runnable gate=VRActionAnimation.get(model,gun,true,controller).apply(open,false);
         Runnable finalAction=action;return ()->{gate.run();finalAction.run();};
     }
 }

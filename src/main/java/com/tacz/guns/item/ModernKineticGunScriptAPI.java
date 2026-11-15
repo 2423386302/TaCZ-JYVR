@@ -126,6 +126,7 @@ public class ModernKineticGunScriptAPI {
 
         // 散射影响
         InaccuracyType inaccuracyType = InaccuracyType.getInaccuracyType(shooter);
+        final float vrHeatInaccuracy=heatInaccuracy;
         final float unmodifiedInaccuracy = cacheProperty.getCache(GunProperties.INACCURACY).get(inaccuracyType) * heatInaccuracy;
         final float inaccuracy = Math.max(0, modifyProperty(GunProperties.INACCURACY, Float.class, unmodifiedInaccuracy));
 
@@ -148,16 +149,18 @@ public class ModernKineticGunScriptAPI {
         // 连发间隔
         long period = modifyProperty(GunProperties.RuntimeOnly.BURST_SHOOT_INTERVAL, Long.class, fireMode == FireMode.BURST ? gunData.getBurstShootInterval() : 1);
 
+        final net.minecraft.world.InteractionHand firingHand = shooter.getOffhandItem()==itemStack
+            ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND;
         CycleTaskHelper.addCycleTask(() -> {
             // 如果射击者死亡，取消射击
             if (shooter.isDeadOrDying()) {
                 return false;
             }
             // 如果武器变了，取消射击
-            if (!shooter.getMainHandItem().equals(itemStack) || shooter.getMainHandItem().isEmpty()) {
+            if (!shooter.getItemInHand(firingHand).equals(itemStack) || shooter.getItemInHand(firingHand).isEmpty()) {
                 return false;
             }
-            if(com.tacz.guns.compat.jyvr.VRServer.open(itemStack))return false;
+            if(com.tacz.guns.compat.jyvr.VRServer.open(itemStack)||(itemStack.hasTag()&&itemStack.getTag().getBoolean(com.tacz.guns.compat.jyvr.VRServer.RACK_OPEN)))return false;
             // 触发击发事件
             boolean fire = !MinecraftForge.EVENT_BUS.post(new GunFireEvent(shooter, itemStack, LogicalSide.SERVER));
             if (fire) {
@@ -181,6 +184,20 @@ public class ModernKineticGunScriptAPI {
                 // 获取射击方向（pitch 和 yaw）
                 float pitch = pitchSupplier != null ? pitchSupplier.get() : shooter.getXRot();
                 float yaw = yawSupplier != null ? yawSupplier.get() : shooter.getYRot();
+                float shotInaccuracy=inaccuracy;
+                // Sample once for every burst round, so each hand follows its own current tracking.
+                if(shooter instanceof net.minecraft.world.entity.player.Player vrPlayer){
+                    var tracking=com.tacz.guns.compat.jyvr.VivecraftAccess.serverPose(vrPlayer);
+                    if(tracking!=null){
+                        var direction=com.tacz.guns.compat.jyvr.VRGunPoseServer.shot(vrPlayer,itemStack,tracking).direction();
+                        var vrType=InaccuracyType.getInaccuracyType(shooter,com.tacz.guns.compat.jyvr.VRGunPoseServer.aiming(vrPlayer,itemStack));
+                        float base=cacheProperty.getCache(GunProperties.INACCURACY).get(vrType)*vrHeatInaccuracy;
+                        shotInaccuracy=com.tacz.guns.compat.jyvr.GunPoseMath.spread(Math.max(0,modifyProperty(GunProperties.INACCURACY,Float.class,base)),
+                            com.tacz.guns.compat.jyvr.VRGunPoseServer.unsupported(vrPlayer,itemStack));
+                        var angles=com.tacz.guns.compat.jyvr.ShotDirection.angles(direction.x,direction.y,direction.z);
+                        pitch=angles.pitch();yaw=angles.yaw();
+                    }
+                }
                 // 生成子弹
                 Level world = shooter.level();
                 ResourceLocation ammoId = gunData.getAmmoId();
@@ -191,7 +208,7 @@ public class ModernKineticGunScriptAPI {
                     bullet.applyShotgunDamageSpread(bulletAmount);
                     bullet.setShotDamageMultiplier(shotDamageMultiplier);
                     abstractGunItem.doBulletSpread(dataHolder, itemStack, shooter, bullet, i, processedSpeed,
-                            inaccuracy, pitch, yaw);
+                            shotInaccuracy, pitch, yaw);
                     world.addFreshEntity(bullet);
                 }
                 // 播放枪声

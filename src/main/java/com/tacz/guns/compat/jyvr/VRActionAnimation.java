@@ -38,7 +38,11 @@ public final class VRActionAnimation {
     public static Plan get(BedrockGunModel model,ItemStack gun,boolean gate){
         var display=TimelessAPI.getGunDisplay(gun);if(display.isEmpty())return EMPTY;
         var machine=display.get().getAnimationStateMachine();if(machine==null)return EMPTY;
-        var controller=machine.getAnimationController();var m=VRWeapon.get(gun);
+        return get(model,gun,gate,machine.getAnimationController());
+    }
+    public static Plan get(BedrockGunModel model,ItemStack gun,boolean gate,AnimationController controller){
+        if(controller==null)return EMPTY;
+        var m=VRWeapon.get(gun);
         String key=(gate?"gate:":"action:")+m.actionBone()+":"+m.gateBone();
         return CACHE.computeIfAbsent(controller,k->new HashMap<>()).computeIfAbsent(key,k->build(model,controller,gate?model.getVRPartPath(m.gateBone()):model.getVRActionPath(gun),gate));
     }

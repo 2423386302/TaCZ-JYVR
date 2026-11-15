@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "jyvr_patch",
+  "version": "0.2.0",
+  "name": "TaCZ JYVR build overlay",
+  "environment": "*",
+  "accessWidener": "jyvr.accesswidener",
+  "mixins": [
+    "jyvr.mixins.json"
+  ],
+  "entrypoints": {
+    "main": [
+      "com.tacz.guns.compat.jyvr.fabric.JYVRFabric"
+    ],
+    "client": [
+      "com.tacz.guns.compat.jyvr.fabric.JYVRFabricClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "tacz": "*",
+    "forgeconfigapiport": "*"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "jyvr_smoke",
+  "version": "1.0.0",
+  "name": "JYVR isolated startup test (do not install)",
+  "environment": "*",
+  "mixins": ["jyvr-smoke.mixins.json"],
+  "entrypoints": {"client": ["com.tacz.jyvr.test.SmokeClient"], "main": ["com.tacz.jyvr.test.SmokeServer"]},
+  "depends": {"tacz": "*", "vivecraft": "*", "fabric-api": "*"}
+}

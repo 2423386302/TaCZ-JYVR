@@ -51,6 +51,7 @@ import java.util.function.BiFunction;
 public class GunDisplayInstance {
     private final ResourceLocation displayId;
     private final GunDisplay display;
+    private final boolean isolatedRuntime;
     private final Object loadLock = new Object();
 
     // 加载标志位
@@ -102,6 +103,11 @@ public class GunDisplayInstance {
     private boolean enableTransparency;
 
     GunDisplayInstance(ResourceLocation displayId, GunDisplay display) {
+        this(displayId, display, false);
+    }
+
+    private GunDisplayInstance(ResourceLocation displayId, GunDisplay display, boolean isolatedRuntime) {
+        this.isolatedRuntime = isolatedRuntime;
         this.displayId = displayId;
         this.display = Objects.requireNonNull(display, "display");
         initBase(display);
@@ -112,6 +118,11 @@ public class GunDisplayInstance {
 
     public static GunDisplayInstance create(ResourceLocation displayId, GunDisplay display)  throws IllegalArgumentException {
         return new GunDisplayInstance(displayId, display);
+    }
+
+    /** Separate mutable bones, animation tracks, context and Lua modules for the other hand. */
+    public GunDisplayInstance createRuntimeCopy() {
+        return new GunDisplayInstance(displayId, display, true);
     }
 
     // 后台预热
@@ -506,7 +517,9 @@ public class GunDisplayInstance {
             // 如果没指定状态机，则使用默认状态机
             stateMachineLocation = new ResourceLocation("tacz", "default_state_machine");
         }
-        LuaTable script = ClientAssetsManager.INSTANCE.getScript(stateMachineLocation);
+        LuaTable script = isolatedRuntime
+                ? ClientAssetsManager.INSTANCE.createIsolatedScript(stateMachineLocation)
+                : ClientAssetsManager.INSTANCE.getScript(stateMachineLocation);
         if (script != null) {
             animationStateMachine = new LuaStateMachineFactory<GunAnimationStateContext>()
                     .setController(controller)

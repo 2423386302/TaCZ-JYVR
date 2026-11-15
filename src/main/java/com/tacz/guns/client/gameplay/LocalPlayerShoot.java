@@ -230,7 +230,7 @@ public class LocalPlayerShoot {
             }
         }
         // 检查膛内子弹
-        if(com.tacz.guns.compat.jyvr.VRClient.actionBusy() || com.tacz.guns.compat.jyvr.VRServer.open(mainHandItem))return ShootResult.NEED_BOLT;
+        if(com.tacz.guns.compat.jyvr.VRClient.actionBusy() || com.tacz.guns.compat.jyvr.VRServer.open(mainHandItem) || (mainHandItem.hasTag() && mainHandItem.getTag().getBoolean(com.tacz.guns.compat.jyvr.VRServer.RACK_OPEN)))return ShootResult.NEED_BOLT;
         if (com.tacz.guns.compat.jyvr.VRClient.manual() && boltType != Bolt.OPEN_BOLT && !hasAmmoInBarrel) {
             if (playDrySound) SoundPlayManager.playDryFireSound(player, display);
             return ShootResult.NEED_BOLT;
@@ -287,6 +287,7 @@ public class LocalPlayerShoot {
                 data.clientLastShootTimestamp = data.clientShootTimestamp;
                 data.clientShootTimestamp = System.currentTimeMillis();
                 // 发送开火的数据包，通知服务器
+                com.tacz.guns.compat.jyvr.VRGunGeometry.sendShot(mainHandItem,net.minecraft.world.InteractionHand.MAIN_HAND);
                 NetworkHandler.CHANNEL.sendToServer(new ClientMessagePlayerShoot(data.clientShootTimestamp - data.clientBaseTimestamp, chargeProgress));
             }
 

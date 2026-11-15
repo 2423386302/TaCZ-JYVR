@@ -180,27 +180,27 @@ public abstract class LivingEntityMixin extends Entity implements IGunOperator, 
 
     @Override
     public void updateCacheProperty(AttachmentCacheProperty cacheProperty) {
-        this.tacz$data.cacheProperty = cacheProperty;
+        getDataHolder().cacheProperty = cacheProperty;
     }
 
     @Override
     @Nullable
     public AttachmentCacheProperty getCacheProperty() {
-        return this.tacz$data.cacheProperty;
+        return getDataHolder().cacheProperty;
     }
 
     @Override
     public ShooterDataHolder getDataHolder() {
-        return this.tacz$data;
+        return com.tacz.guns.compat.jyvr.VRShotContext.data((LivingEntity)(Object)this,this.tacz$data);
     }
 
     @Override
     public boolean nextBulletIsTracer(int tracerCountInterval) {
-        this.tacz$data.shootCount++;
+        getDataHolder().shootCount++;
         if (tracerCountInterval == -1) {
             return false;
         }
-        return tacz$data.shootCount % (tracerCountInterval + 1) == 0;
+        return getDataHolder().shootCount % (tracerCountInterval + 1) == 0;
     }
 
     @Unique

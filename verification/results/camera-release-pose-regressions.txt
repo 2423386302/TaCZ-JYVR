@@ -1,0 +1,33 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. See https://docs.gradle.org/7.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+MixinGradle did not locate the diffplug APT plugin, skipping eclipse task configuration
+
+> Task :downloadMcpConfig
+> Task :extractSrg UP-TO-DATE
+> Task :createMcpToSrg UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :writeVerificationClasspath
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 8.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+See https://docs.gradle.org/7.5.1/userguide/command_line_interface.html#sec:command_line_warnings
+
+BUILD SUCCESSFUL in 15s
+6 actionable tasks: 2 executed, 4 up-to-date
+PASS GunPoseRegression: 76023 checks; per-hand muzzle/aim, scale, grip/release, gun categories and server scatter
+2026-11-16 05:49:09,173 main WARN Advanced terminal features are not available in this environment
+PASS GunPosePacketRegression: 15 checks; real network codec and malformed frame validation
+2026-11-16 05:49:11,585 main WARN Advanced terminal features are not available in this environment
+ai_awp muzzle=( 4.687E-3  1.013E-1 -1.515E+0) support=(-9.586E-2 -5.984E-2 -3.679E-1)
+deagle muzzle=(-5.983E-9  6.844E-2 -3.197E-1) support=(-7.338E-2 -1.040E-1  4.598E-2)
+m4a1 muzzle=(-8.770E-9  1.003E-1 -8.850E-1) support=(-1.097E-1 -1.635E-3 -3.026E-1)
+m700 muzzle=( 4.687E-3  1.200E-1 -1.207E+0) support=(-7.799E-2 -3.724E-2 -3.200E-1)
+PASS GunAnchorsRegression: 55 gun muzzles, 55 authored support poses, 590 checks; real models/controllers, no headset
+2026-11-16 05:49:14,149 main WARN Advanced terminal features are not available in this environment
+PASS VRMirrorRegression: 6045 checks; both-hand reload/rack coordinates, role transitions, dual controls, action packet codec

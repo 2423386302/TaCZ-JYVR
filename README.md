@@ -4,9 +4,12 @@
 
 # TaCZ-JYVR
 
-Minecraft TaCZ的VR适配mod（含ai生成）
+Minecraft 1.20.1 的 TaCZ VR 修改版，配合 Forge 与 Vivecraft 使用。当前版本：**0.2.0**（2026-11-16 统一编号，不是旧版回退）。
 
 通过 VR 手柄操作枪械：举枪瞄准、拆装弹匣、逐发装填，并按枪械的动作类型操作枪机、护木或其他可动部件。
+
+
+本次加入按枪械类型变化的开火镜头震动，双眼每帧同步。`/jyvr shake 1` 为默认强度，`/jyvr shake 0.5` 减弱，`/jyvr shake off` 关闭，`/jyvr shake on` 开启。范围 0–3，设置自动保存。未开火时不晃动，和枪身后坐力、模糊分别控制。详细发布说明见 `RELEASE-0.2.0-20261116.txt`。
 
 ## 功能
 
@@ -17,20 +20,23 @@ Minecraft TaCZ的VR适配mod（含ai生成）
 - 弹壳弹出与存在时间设置，默认保留 5 秒。
 - 开火震动与逐发装填音效。
 - 可切换的碰撞箱及交互区域显示。
+- 根据枪口节点生成弹丸，支持主手与副手独立定位。
+- 由原始持枪动画定位支撑握持区；未支撑的长枪及双持枪械增加射击后坐力与散射。
+- 每发默认 20% 概率显示枪口火焰。
 
 不同枪包的模型、动画和坐标可能不同。自定义枪包的交互位置可能需要单独校准。
 
 ## 安装
 
 1. 准备 Minecraft 1.20.1、Forge 和 Vivecraft。本项目的构建目标为 Forge 47.3.19，适配参考版本为 Vivecraft 1.3.15。
-2. 从本仓库 Releases 下载 `TaCZ-JYVR-0.1.0.jar`，放入当前游戏实例的 `mods` 文件夹。
+2. 将 `TaCZ-JYVR-Forge-0.2.0-mc1.20.1.jar` 放入当前游戏实例的 `mods` 文件夹；联机客户端和服务器需使用同一版本。
 3. 本文件已包含 TaCZ 核心，内部模组 ID 为 `tacz`。不要同时启用原版 TaCZ 或其他包含 TaCZ 核心的替代版本。
-4. 启动游戏，在模组列表确认 **TaCZ-JYVR 0.1.0**，进入 Vivecraft VR 模式。
+4. 启动游戏，在模组列表确认 **TaCZ-JYVR 0.2.0**，进入 Vivecraft VR 模式。
 
 ### 已知兼容限制
 
 - `tacz_recycling-1.20.1-1.6_release.jar` 包含另一套 TaCZ 核心，不能与本版本并用。
-- `TaczBulletImprovement-Forge-1.20.1-1.0.4.jar`（`tacz_instanthit`）要求 `tacz >= 1.0`，与本版注册版本 `0.1.0` 不匹配，当前需禁用。
+- `TaczBulletImprovement-Forge-1.20.1-1.0.4.jar`（`tacz_instanthit`）要求 `tacz >= 1.0`，与本版注册版本 `0.2.0` 不匹配，当前需禁用。
 - 不保证所有 TaCZ 附属模组、枪包和光影组合均兼容。
 
 ## 使用
@@ -43,7 +49,7 @@ Minecraft TaCZ的VR适配mod（含ai生成）
 /jyvr debug off
 ```
 
-F8 切换交互判定箱。弹壳设置示例：
+F8 切换交互判定箱；青色为支撑握持区，空闲手移入并按住交互键，握住后变绿。单把手枪免除支撑要求；双持两把枪都按未支撑状态增加后坐力和散射。弹壳设置示例：
 
 ```text
 /jyvr casings on
@@ -70,8 +76,6 @@ Linux / macOS：
 chmod +x gradlew
 ./gradlew build jarJar -PvrReleaseBuild --no-daemon --max-workers=1
 ```
-
-可安装的完整产物为 `build/libs/TaCZ-JYVR-0.1.0.jar`。保留仓库中的 `libs` 和 `gradle/wrapper` 文件；它们参与构建。
 
 ## 问题反馈
 

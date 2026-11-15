@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 public class NetworkHandler {
-    private static final String VERSION = "jyvr-0.1.0";
+    private static final String VERSION = "jyvr-0.2.0-r2";
 
     public static final SimpleChannel HANDSHAKE_CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(GunMod.MOD_ID, "handshake"),
             () -> VERSION, it -> it.equals(VERSION), it -> it.equals(VERSION));
@@ -116,6 +116,15 @@ public class NetworkHandler {
             com.tacz.guns.compat.jyvr.VRMagazineStateMessage::encode, com.tacz.guns.compat.jyvr.VRMagazineStateMessage::decode,
             com.tacz.guns.compat.jyvr.VRMagazineStateMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
+        CHANNEL.registerMessage(ID_COUNT.getAndIncrement(), com.tacz.guns.compat.jyvr.VROffhandFireMessage.class,
+            com.tacz.guns.compat.jyvr.VROffhandFireMessage::encode, com.tacz.guns.compat.jyvr.VROffhandFireMessage::decode,
+            com.tacz.guns.compat.jyvr.VROffhandFireMessage::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(ID_COUNT.getAndIncrement(), com.tacz.guns.compat.jyvr.VROffhandShotMessage.class,
+            com.tacz.guns.compat.jyvr.VROffhandShotMessage::encode, com.tacz.guns.compat.jyvr.VROffhandShotMessage::decode,
+            com.tacz.guns.compat.jyvr.VROffhandShotMessage::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(ID_COUNT.getAndIncrement(), com.tacz.guns.compat.jyvr.VRGunPoseMessage.class,
+            com.tacz.guns.compat.jyvr.VRGunPoseMessage::encode, com.tacz.guns.compat.jyvr.VRGunPoseMessage::decode,
+            com.tacz.guns.compat.jyvr.VRGunPoseMessage::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         registerAcknowledge();
         registerHandshakeMessage(ServerMessageSyncedEntityDataMapping.class, null);
     }

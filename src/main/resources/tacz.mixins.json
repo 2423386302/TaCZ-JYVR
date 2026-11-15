@@ -26,7 +26,10 @@
     "client.JYVRDataMixin",
     "client.JYVRProjectionMixin",
     "client.JYVRHudMixin",
-    "client.JYVRScopePassMixin"
+    "client.JYVRScopePassMixin",
+    "client.JYVRShotBlurMixin",
+    "client.JYVRBlockMiningMixin",
+    "client.JYVRCameraFrameMixin"
   ],
   "injectors": {
     "defaultRequire": 1

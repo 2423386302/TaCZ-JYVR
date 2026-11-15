@@ -21,7 +21,7 @@ public abstract class JYVRScopePassMixin {
     @Inject(method="renderSingleView",at=@At("HEAD"),require=0,remap=false)
     private static void jyvr$beginScope(@Coerce Object pass,float tick,long time,boolean level,CallbackInfo ci){
 
-        jyvr$scope="SCOPER".equals(String.valueOf(pass))&&VRClient.wantsScope();if(!jyvr$scope)return;
+        jyvr$scope=VRClient.wantsScope(String.valueOf(pass));if(!jyvr$scope)return;
         VRClient.capturingScope=true;
         jyvr$target=net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
         net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
@@ -41,8 +41,8 @@ public abstract class JYVRScopePassMixin {
         // The telescope world pass has returned: entity buffers and world composition are finished.
         if(level && jyvr$target!=null && net.minecraft.client.Minecraft.getInstance().level!=null){
             int texture=jyvr$target.getColorTextureId();
-            com.tacz.guns.compat.jyvr.ScopeSceneFrame.complete(texture);
-            if(texture>0)com.tacz.guns.compat.jyvr.VRScopeDebug.captureTexture(texture,jyvr$target.width,jyvr$target.height,"SCOPER");
+            com.tacz.guns.compat.jyvr.ScopeSceneFrame.complete(com.tacz.guns.compat.jyvr.ScopeSceneFrame.hand(String.valueOf(pass)),texture);
+            if(texture>0)com.tacz.guns.compat.jyvr.VRScopeDebug.captureTexture(texture,jyvr$target.width,jyvr$target.height,String.valueOf(pass));
         }
         jyvr$target=null;
         VRClient.capturingScope=false;

@@ -443,10 +443,15 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * 状态机脚本请不要调用此方法。此方法用于状态机更新时设置当前的物品对象。
      */
     public void setCurrentGunItem(ItemStack currentGunItem) {
+        setCurrentGunItem(currentGunItem, TimelessAPI.getGunDisplay(currentGunItem).orElse(null));
+    }
+
+    /** Bind the item to the runtime that owns this context (e.g. the independent VR offhand). */
+    public void setCurrentGunItem(ItemStack currentGunItem, GunDisplayInstance runtime) {
         this.currentGunItem = currentGunItem;
         this.iGun = IGun.getIGunOrNull(currentGunItem);
         if (iGun != null) {
-            display = TimelessAPI.getGunDisplay(currentGunItem).orElse(null);
+            display = runtime;
             gunData = TimelessAPI.getClientGunIndex(iGun.getGunId(currentGunItem))
                     .map(ClientGunIndex::getGunData).orElse(null);
         }

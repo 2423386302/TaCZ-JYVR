@@ -154,6 +154,10 @@ public enum ClientAssetsManager {
     }
 
     @Nullable
+    public LuaTable createIsolatedScript(ResourceLocation id) {
+        return scriptManager.createIsolatedScript(id);
+    }
+
     public LuaTable getScript(ResourceLocation id) {
         return scriptManager.getScript(id);
     }

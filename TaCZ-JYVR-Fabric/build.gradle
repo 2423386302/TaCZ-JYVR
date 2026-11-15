@@ -1,0 +1,67 @@
+plugins {
+    id 'fabric-loom' version '1.14.10'
+}
+version = '0.2.0'
+group = 'com.tacz.jyvr'
+base { archivesName = 'TaCZ-JYVR-Fabric-patch' }
+repositories { mavenCentral() }
+loom {
+    accessWidenerPath = file('src/main/resources/jyvr.accesswidener')
+    mixin { useLegacyMixinAp = true; defaultRefmapName = 'jyvr.refmap.json' }
+}
+configurations { verificationGl }
+dependencies {
+    ['lwjgl','lwjgl-glfw','lwjgl-opengl'].each { module ->
+        verificationGl "org.lwjgl:${module}:3.3.3"
+        verificationGl "org.lwjgl:${module}:3.3.3:natives-windows"
+    }
+    minecraft 'com.mojang:minecraft:1.21.1'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.19.3'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.14+1.21.1'
+    modCompileOnly files('libs/tacz-base.jar', 'libs/forgeconfigapiport.jar')
+    modCompileOnly fileTree(dir: 'libs', include: ['simplebedrockmodel*.jar','cardinal-components*.jar'])
+    implementation fileTree(dir: 'libs', include: ['*.jar'], exclude: ['tacz-base.jar','forgeconfigapiport.jar','simplebedrockmodel*.jar','cardinal-components*.jar'])
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+}
+java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'; options.release = 21
+    options.compilerArgs += ['-Xmaxerrs', '400']
+}
+tasks.register('prepareVerificationAssets', Copy) {
+    from zipTree('libs/tacz-base.jar')
+    include 'assets/tacz/custom/tacz_default_gun/**'
+    into 'build/verification/assets'
+}
+tasks.register('writeVerificationClasspath') {
+    dependsOn classes, prepareVerificationAssets
+    doLast {
+        file('build/verification-classpath.txt').text = (sourceSets.main.output + configurations.compileClasspath).asPath
+        file('build/verification-gl-classpath.txt').text = configurations.verificationGl.asPath
+    }
+}
+
+tasks.register("integratedJar", Exec) {
+    dependsOn remapJar
+    commandLine "python", "build_integrated.py"
+}
+
+sourceSets {
+    smoke {
+        java.srcDir 'verification/smoke'
+        resources.srcDir 'verification/smoke-resources'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+tasks.register('smokeJar', Jar) {
+    from sourceSets.smoke.output
+    archiveClassifier = 'smoke-dev'
+}
+tasks.register('remapSmokeJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn smokeJar
+    inputFile = tasks.smokeJar.archiveFile
+    archiveFileName = 'jyvr-smoke-test.jar'
+    classpath.from(sourceSets.smoke.compileClasspath)
+    addNestedDependencies = false
+}

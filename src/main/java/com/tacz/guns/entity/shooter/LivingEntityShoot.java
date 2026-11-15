@@ -128,7 +128,7 @@ public class LivingEntityShoot {
             }
         }
         // 检查膛内子弹
-        if(com.tacz.guns.compat.jyvr.VRServer.open(currentGunItem)) return ShootResult.NEED_BOLT;
+        if(com.tacz.guns.compat.jyvr.VRServer.open(currentGunItem) || (currentGunItem.hasTag() && currentGunItem.getTag().getBoolean(com.tacz.guns.compat.jyvr.VRServer.RACK_OPEN))) return ShootResult.NEED_BOLT;
         if (com.tacz.guns.compat.jyvr.VRServer.manual(shooter,currentGunItem) && boltType != Bolt.OPEN_BOLT && !hasAmmoInBarrel) return ShootResult.NEED_BOLT;
         if (boltType == Bolt.MANUAL_ACTION && !hasAmmoInBarrel) {
             return ShootResult.NEED_BOLT;

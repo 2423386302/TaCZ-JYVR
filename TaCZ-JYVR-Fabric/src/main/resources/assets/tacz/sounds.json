@@ -1,0 +1,12 @@
+{
+  "vr_insert_shell": {
+    "sounds": [
+      "tacz:vr/shell"
+    ]
+  },
+  "vr_insert_round": {
+    "sounds": [
+      "tacz:vr/round"
+    ]
+  }
+}

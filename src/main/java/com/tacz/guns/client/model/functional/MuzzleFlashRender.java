@@ -57,7 +57,7 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
         if (muzzleFlash == null) {
             return;
         }
-        if (muzzleFlashStartMark) {
+        if (muzzleFlashStartMark || com.tacz.guns.compat.jyvr.VRClient.renderingGun()) {
             muzzleFlashNormal = new Matrix3f(poseStack.last().normal());
             muzzleFlashPose = new Matrix4f(poseStack.last().pose());
         }
@@ -104,13 +104,16 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
     @Override
     @SuppressWarnings("unchecked")
     public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay) {
+        if (com.tacz.guns.compat.jyvr.VRClient.renderingGun()) return; // per-hand VR flash is submitted after the model
         if (OculusCompat.isRenderShadow()) {
             return;
         }
-        if (!isSelf) {
+        if (!isSelf && !com.tacz.guns.compat.jyvr.VRClient.renderingGun()) {
             return;
         }
-        long time = System.currentTimeMillis() - shootTimeStamp;
+        long time = com.tacz.guns.compat.jyvr.VRClient.renderingGun()
+            ? com.tacz.guns.compat.jyvr.VRRecoil.shotAge(bedrockGunModel.getCurrentGunItem())
+            : System.currentTimeMillis() - shootTimeStamp;
         if (time > TIME_RANGE) {
             return;
         }

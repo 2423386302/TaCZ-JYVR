@@ -42,6 +42,9 @@ public class ShootKey {
             return;
         }
         LocalPlayerSprint.stopSprint = false;
+        if(com.tacz.guns.compat.jyvr.VRDualWieldClient.fireBlocked()){
+            lastTimeShootSuccess=false;controllerShootDown=false;return;
+        }
 
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;

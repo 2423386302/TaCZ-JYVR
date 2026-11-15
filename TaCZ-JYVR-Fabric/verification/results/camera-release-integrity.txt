@@ -1,0 +1,1 @@
+PASS integrated release: 41 replaced classes retain every original accessible member; base gun packs/nested libraries unchanged; metadata/refmaps present

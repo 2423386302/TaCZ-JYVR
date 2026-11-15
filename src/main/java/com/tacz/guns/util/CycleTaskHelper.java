@@ -49,7 +49,7 @@ public final class CycleTaskHelper {
         private int count = 0;
 
         private CycleTaskTicker(BooleanSupplier task, long periodMs, int cycles) {
-            this.task = task;
+            this.task = com.tacz.guns.compat.jyvr.VRShotContext.capture(task);
             this.periodS = periodMs / 1000f;
             this.cycles = cycles;
         }
@@ -57,7 +57,7 @@ public final class CycleTaskHelper {
         private CycleTaskTicker(BooleanSupplier task, long delayMs, long periodMs, int cycles) {
             this.delayS = delayMs / 1000f;
             this.timestamp = System.currentTimeMillis();
-            this.task = task;
+            this.task = com.tacz.guns.compat.jyvr.VRShotContext.capture(task);
             this.periodS = periodMs / 1000f;
             this.cycles = cycles;
         }

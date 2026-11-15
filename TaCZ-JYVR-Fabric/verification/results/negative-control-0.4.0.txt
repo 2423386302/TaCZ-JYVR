@@ -1,0 +1,2 @@
+Expected failure on the previously shipped 0.4.0 JAR, using the same NULLVR hand regression:
+java.lang.AssertionError: gun anchor differs from native Vivecraft hand in LEFT / MAIN_HAND

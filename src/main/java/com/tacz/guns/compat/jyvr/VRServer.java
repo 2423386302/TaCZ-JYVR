@@ -26,6 +26,7 @@ public final class VRServer {
     public static boolean open(ItemStack gun){return gun.hasTag()&&gun.getTag().getBoolean(OPEN);}
     public static void fired(net.minecraft.world.entity.LivingEntity entity,ItemStack gun){
         if(!(entity instanceof ServerPlayer p)||VivecraftAccess.serverPose(p)==null)return;
+        VRDualWield.fired(p,gun);
         var m=VRWeapon.get(gun);
         if(m.retainsCases())gun.getOrCreateTag().putInt(SPENT,Math.min(64,gun.getOrCreateTag().getInt(SPENT)+1));
         else effect(p,gun,1);
@@ -34,6 +35,7 @@ public final class VRServer {
         if(count>0)com.tacz.guns.network.NetworkHandler.sendToClientPlayer(new VRCasingMessage(gun.copy(),Math.min(64,count)),p);
     }
     private static void eject(ServerPlayer p,ItemStack gun){int count=gun.getOrCreateTag().getInt(SPENT);gun.getOrCreateTag().remove(SPENT);effect(p,gun,count);}
+    public static final String RACK_OPEN="JYVRRackOpen";
     private static final String LAST_ACTION = "JYVRActionTick";
     public static boolean detached(ItemStack stack) { return stack.hasTag() && stack.getTag().getBoolean(OUT); }
     public static boolean manual(net.minecraft.world.entity.LivingEntity entity, ItemStack stack) {
@@ -46,7 +48,7 @@ public final class VRServer {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         if(p.tickCount%20==0) {
             VRHeldMagazine.migrate(p);
-            if(!VRHeldMagazine.get(p).isEmpty() && (!manual(p,p.getMainHandItem()) || !p.getOffhandItem().isEmpty()))VRHeldMagazine.store(p);
+            if(!VRHeldMagazine.get(p).isEmpty() && (!manual(p,VRHands.gun(p)) || !VRHands.free(p).isEmpty()))VRHeldMagazine.store(p);
             VRHeldMagazine.sync(p);
         }
         ItemStack s = p.getMainHandItem();
@@ -58,7 +60,7 @@ public final class VRServer {
     @SubscribeEvent public static void reload(GunReloadEvent e) {
         if (manual(e.getEntity(),e.getGunItemStack())) {e.setCanceled(true);return;}
         if(e.getLogicalSide().isServer()&&e.getEntity() instanceof net.minecraft.world.entity.player.Player player&&VivecraftAccess.serverPose(player)==null){
-            e.getGunItemStack().getOrCreateTag().remove(OPEN);e.getGunItemStack().getOrCreateTag().remove(SPENT);
+            e.getGunItemStack().getOrCreateTag().remove(RACK_OPEN);e.getGunItemStack().getOrCreateTag().remove(OPEN);e.getGunItemStack().getOrCreateTag().remove(SPENT);
         }
         if (!detached(e.getGunItemStack())) return;
         if (e.getEntity() instanceof net.minecraft.world.entity.player.Player player && VivecraftAccess.serverPose(player) == null) {
@@ -66,10 +68,17 @@ public final class VRServer {
         } else e.setCanceled(true);
     }
     private static void hint(ServerPlayer p, String key) { p.displayClientMessage(Component.translatable("jyvr." + key), true); }
+    @SubscribeEvent public static void mining(net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e){
+        if(e.getEntity() instanceof ServerPlayer p&&VRHands.armed(p)&&VivecraftAccess.serverPose(p)!=null)e.setCanceled(true);
+    }
+    @SubscribeEvent public static void breaking(net.minecraftforge.event.level.BlockEvent.BreakEvent e){
+        if(e.getPlayer() instanceof ServerPlayer p&&VRHands.armed(p)&&VivecraftAccess.serverPose(p)!=null)e.setCanceled(true);
+    }
     public static void handle(ServerPlayer p, VRActionMessage m) {
+        if(!m.valid())return;
         int result=handleAction(p,m);
         if(m.action()==VRActionMessage.RACK){
-            ItemStack gun=p.getMainHandItem();
+            ItemStack gun=p.getItemInHand(InteractionHand.values()[m.hand()]);
             if(gun.getItem() instanceof IGun g && gun.hasTag() && gun.getTag().hasUUID(ID) && m.gun().equals(gun.getTag().getUUID(ID)))
                 com.tacz.guns.network.NetworkHandler.sendToClientPlayer(new VRActionResultMessage(m.gun(),m.sequence(),result,g.getCurrentAmmoCount(gun),g.hasBulletInBarrel(gun)),p);
         }
@@ -80,20 +89,23 @@ public final class VRServer {
         g.setCurrentAmmoCount(gun,result.magazine());g.setBulletInBarrel(gun,result.loaded());
     }
     private static int handleAction(ServerPlayer p, VRActionMessage m) {
-        if (!p.isAlive() || p.isSpectator() || p.containerMenu != p.inventoryMenu || m.slot() > 8 ||
-            m.slot() != p.getInventory().selected || m.action() < 0 || m.action() > 6) return 0;
-        ItemStack gun = p.getMainHandItem();
+        if (!m.valid() || !p.isAlive() || p.isSpectator() || p.containerMenu != p.inventoryMenu ||
+            m.slot() != p.getInventory().selected || m.hand()!=VRHands.gunHand(p).ordinal()) return 0;
+        ItemStack gun = p.getItemInHand(InteractionHand.values()[m.hand()]);
         if (!(gun.getItem() instanceof IGun g) || !gun.hasTag() || !gun.getTag().hasUUID(ID) ||
             !m.gun().equals(gun.getTag().getUUID(ID))) return 0;
-        var pose = VivecraftAccess.serverPose(p);
+        var pose = VRHands.interactionPose(VivecraftAccess.serverPose(p),InteractionHand.values()[m.hand()]);
         if (pose == null) { hint(p, "server_vr_required"); return 0; }
         long now = p.level().getGameTime();
         var state = p.getPersistentData();
-        if (state.contains(LAST_ACTION) && now >= state.getLong(LAST_ACTION) && now - state.getLong(LAST_ACTION) < 3) return 2;
+        if (m.action()!=VRActionMessage.RACK_OPEN && state.contains(LAST_ACTION) && now >= state.getLong(LAST_ACTION) && now - state.getLong(LAST_ACTION) < 3) return 2;
         state.putLong(LAST_ACTION, now);
         var op = IGunOperator.fromLivingEntity(p);
-        if (op.getSynReloadState().getStateType().isReloading() || op.getSynIsBolting() ||
-            op.getSynDrawCoolDown() > 0 || (m.action()!=VRActionMessage.RACK && op.getSynShootCoolDown() > 0)) {
+        boolean shotSensitive=m.action()!=VRActionMessage.RACK&&m.action()!=VRActionMessage.RACK_OPEN;
+        boolean busy=m.hand()==1?VRDualWield.actionBusy(p,gun,shotSensitive):
+            op.getSynReloadState().getStateType().isReloading() || op.getSynIsBolting() ||
+            op.getSynDrawCoolDown()>0 || (shotSensitive&&op.getSynShootCoolDown()>0);
+        if (busy) {
             if (m.action()==VRActionMessage.INSERT) hint(p,"wait_gun");
             return 2;
         }
@@ -106,7 +118,7 @@ public final class VRServer {
         if(mechanics.loose())gun.getOrCreateTag().remove(OUT);
         int capacity = AttachmentDataUtils.getAmmoCountWithAttachment(gun, idx.get().getGunData());
         if (capacity < 1 || capacity > 10000) return 0;
-        if(!p.getOffhandItem().isEmpty()) { hint(p,"offhand_occupied"); return 0; }
+        if(!VRHands.free(p).isEmpty()) { hint(p,"offhand_occupied"); return 0; }
         ItemStack off = VRHeldMagazine.get(p);
         double hands = pose.off().position().distanceTo(pose.main().position());
         double beltY = pose.head().position().y - pose.off().position().y;
@@ -173,9 +185,14 @@ public final class VRServer {
             if(mechanics.motion()==WeaponMechanics.Motion.NONE)chamber(gun,g,idx.get().getGunData().getBolt());
             VRHeldMagazine.set(p,ItemStack.EMPTY);hint(p,"round_loaded");
             p.serverLevel().playSound(null,p.getX(),p.getEyeY(),p.getZ(),idx.get().getGunData().getAmmoId().getPath().contains("12g")?com.tacz.guns.init.ModSounds.INSERT_SHELL.get():com.tacz.guns.init.ModSounds.INSERT_ROUND.get(),net.minecraft.sounds.SoundSource.PLAYERS,.55f,1f);
+        } else if (m.action() == VRActionMessage.RACK_OPEN) {
+            if (!mechanics.returnStroke() || hands>1.35 || open(gun) || !off.isEmpty()) return 0;
+            gun.getOrCreateTag().putBoolean(RACK_OPEN,true);
+            eject(p,gun); // Spent count is consumed here: reopening/retries cannot duplicate cases.
         } else if (m.action() == VRActionMessage.RACK) {
             if (hands > 1.35 || (!mechanics.loose()&&detached(gun)) || open(gun) || !off.isEmpty() || mechanics.motion()==WeaponMechanics.Motion.NONE) return 0;
-            eject(p,gun);
+            eject(p,gun); // Recovery only: normally SPENT was already consumed by RACK_OPEN.
+            gun.getOrCreateTag().remove(RACK_OPEN);
             if (idx.get().getGunData().getBolt()!=com.tacz.guns.resource.pojo.data.gun.Bolt.OPEN_BOLT) {
                 var chamber=MagazineMath.rack(g.getCurrentAmmoCount(gun),g.hasBulletInBarrel(gun));
                 g.setCurrentAmmoCount(gun,chamber.magazine());

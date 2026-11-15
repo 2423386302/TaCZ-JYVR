@@ -2,7 +2,7 @@ package com.tacz.guns.mixin.client;
 
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.compat.jyvr.VRClient;
-import net.minecraft.client.Minecraft;
+import com.tacz.guns.compat.jyvr.VRCameraShake;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,9 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class JYVRProjectionMixin {
     @Inject(method = "getProjectionMatrix", at = @At("RETURN"), cancellable = true)
     private void jyvr$zoom(double fov, CallbackInfoReturnable<Matrix4f> cir) {
-        var player = Minecraft.getInstance().player;
-        if (!VRClient.scopePass() || !VRClient.wantsScope() || player == null || !(player.getMainHandItem().getItem() instanceof IGun g)) return;
-        float zoom = g.getAimingZoom(player.getMainHandItem());
+        cir.setReturnValue(VRCameraShake.projection(cir.getReturnValue(), VRClient.pass()));
+        var gun = VRClient.scopeGun();
+        if (!VRClient.wantsScope(VRClient.pass()) || !(gun.getItem() instanceof IGun g)) return;
+        float zoom = g.getAimingZoom(gun);
         if (!Float.isFinite(zoom)) return;
         zoom = Math.max(1, Math.min(32, zoom));
         float focal = VRClient.scopeFocal(zoom);

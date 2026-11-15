@@ -13,16 +13,20 @@ import net.minecraftforge.fml.common.Mod;
 /** Opaque scene color for magnified VR lenses. Reticles retain their own alpha. */
 @Mod.EventBusSubscriber(modid=GunMod.MOD_ID, value=Dist.CLIENT, bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class VRScopeShader {
-    private static ShaderInstance worldColor;
+    private static ShaderInstance worldColor, shotBlur;
 
     private VRScopeShader() {}
 
     @SubscribeEvent
     public static void register(RegisterShadersEvent event) throws IOException {
+        VRShotBlur.close();
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),
+            new ResourceLocation(GunMod.MOD_ID,"vr_shot_blur"),DefaultVertexFormat.POSITION_TEX),shader->shotBlur=shader);
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
             new ResourceLocation(GunMod.MOD_ID, "vr_scope_world"), DefaultVertexFormat.POSITION_TEX_COLOR),
             shader -> worldColor = shader);
     }
 
+    public static ShaderInstance shotBlur(){return shotBlur;}
     public static ShaderInstance worldColor() { return worldColor; }
 }

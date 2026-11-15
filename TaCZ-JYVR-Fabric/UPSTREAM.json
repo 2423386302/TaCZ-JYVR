@@ -1,0 +1,14 @@
+{
+  "base": "[TaCZ：重织] tacz-refabricated-1.0.0-neo1.2.0+mc1.21.1.jar",
+  "sha256": "44d01ee110d9887284aa0843d0f708ad743db319417250f7b617c98e8ed8b364",
+  "source": "https://github.com/Sh1roCu/TACZ-Refabricated",
+  "vr_source_commit": "d83d3d8",
+  "minecraft": "1.21.1",
+  "loader": "0.19.3",
+  "source_commit": "f4bde52d6686",
+  "forge_config_api_port": {
+    "version": "21.1.6",
+    "sha256": "2e3a8f0e3bda85a7d722720e7ce879cbd9d028d9395c6fc224d329b3c982d9b1"
+  },
+  "vivecraft_target": "1.21.1-1.3.15-fabric"
+}
