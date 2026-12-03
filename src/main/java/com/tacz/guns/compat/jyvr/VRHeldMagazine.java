@@ -21,6 +21,7 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid=GunMod.MOD_ID)
 public final class VRHeldMagazine {
     private static final String KEY="JYVRHeldMagazine";
+    static final String CREATIVE_SUPPLY = "CreativeSupply";
     public static ItemStack get(ServerPlayer p) { return ItemStack.of(p.getPersistentData().getCompound(KEY)); }
     public static void set(ServerPlayer p,ItemStack mag) {
         if(mag.isEmpty()) p.getPersistentData().remove(KEY);
@@ -40,8 +41,12 @@ public final class VRHeldMagazine {
         ResourceLocation id=ResourceLocation.tryParse(mag.getTag().getString("AmmoId"));
         return id!=null && TimelessAPI.getCommonAmmoIndex(id).isPresent()?id:null;
     }
+    private static int refundableRounds(ItemStack mag) {
+        CompoundTag tag = mag.getTag();
+        return tag.getBoolean(CREATIVE_SUPPLY) ? 0 : tag.getInt("Rounds");
+    }
     private static void refund(ServerPlayer p,ItemStack mag,ResourceLocation id) {
-        int left=mag.getTag().getInt("Rounds");
+        int left=refundableRounds(mag);
         while(left>0) {
             ItemStack ammo=AmmoItemBuilder.create().setId(id).build();
             int n=Math.min(left,ammo.getMaxStackSize());ammo.setCount(n);left-=n;
@@ -75,7 +80,7 @@ public final class VRHeldMagazine {
     @SubscribeEvent public static void drops(LivingDropsEvent e) {
         if(!(e.getEntity() instanceof ServerPlayer p) || p.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY))return;
         ItemStack mag=get(p);ResourceLocation id=ammoId(mag);if(id==null)return;
-        int left=mag.getTag().getInt("Rounds");
+        int left=refundableRounds(mag);
         while(left>0) {
             ItemStack ammo=AmmoItemBuilder.create().setId(id).build();int n=Math.min(left,ammo.getMaxStackSize());ammo.setCount(n);left-=n;
             e.getDrops().add(new ItemEntity(p.level(),p.getX(),p.getY(),p.getZ(),ammo));

@@ -144,12 +144,16 @@ public final class VRServer {
         } else if (m.action() == VRActionMessage.TAKE) {
             if (!belt || !off.isEmpty()) return 0;
             int limit=mechanics.loose()?1:capacity;
-            int count = 0;
-            for (ItemStack s : p.getInventory().items) {
-                if (s.getItem() instanceof IAmmo a && a.isAmmoOfGun(gun, s)) {
-                    int n = MagazineMath.take(s.getCount(), limit - count);
-                    s.shrink(n); count += n;
-                    if (count == limit) break;
+            boolean creativeSupply = !op.needCheckAmmo();
+            int count = limit;
+            if (!creativeSupply) {
+                count = 0;
+                for (ItemStack s : p.getInventory().items) {
+                    if (s.getItem() instanceof IAmmo a && a.isAmmoOfGun(gun, s)) {
+                        int n = MagazineMath.take(s.getCount(), limit - count);
+                        s.shrink(n); count += n;
+                        if (count == limit) break;
+                    }
                 }
             }
             if (count == 0) { hint(p,"no_ammo"); return 0; }
@@ -157,6 +161,9 @@ public final class VRServer {
             mag.getOrCreateTag().putString("GunId", g.getGunId(gun).toString());
             mag.getOrCreateTag().putString("AmmoId", idx.get().getGunData().getAmmoId().toString());
             mag.getOrCreateTag().putInt("Rounds", count);
+            if (creativeSupply) {
+                mag.getOrCreateTag().putBoolean(VRHeldMagazine.CREATIVE_SUPPLY, true);
+            }
             mag.getOrCreateTag().putBoolean("LooseRound",mechanics.loose());
             mag.getOrCreateTag().put("VisualGun", gun.save(new CompoundTag()));
             VRHeldMagazine.set(p,mag);

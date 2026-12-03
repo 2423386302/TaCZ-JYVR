@@ -84,6 +84,28 @@ public class MirroredServerRegression {
             check(p.held.getTag().getBoolean("LooseRound")&&reserve.getCount()==2,"tube-fed gun takes a single shell");
             pose(p,hand,false);action(p,hand,VRActionMessage.LOAD);
             check(ammo(gun)==1&&p.held.isEmpty(),"loose round feeds either hand's tube");
+
+            p=player(hand,"m4a1");gun=VRHands.gun(p);
+            ((IGun)gun.getItem()).setCurrentAmmoCount(gun,0);
+            action(p,hand,VRActionMessage.DETACH);
+            pose(p,hand,true);action(p,hand,VRActionMessage.STORE);
+            action(p,hand,VRActionMessage.TAKE);
+            check(p.held.isEmpty(),"survival still requires reserve ammo");
+            p.creative=true;
+            action(p,hand,VRActionMessage.TAKE);
+            check(!p.held.isEmpty()&&p.held.getTag().getInt("Rounds")==30&&p.inventory.items.isEmpty(),
+                "creative takes a full magazine with empty reserves");
+            pose(p,hand,false);action(p,hand,VRActionMessage.INSERT);
+            check(ammo(gun)==30&&p.held.isEmpty(),"creative magazine inserts normally");
+
+            p=player(hand,"m870");gun=VRHands.gun(p);p.creative=true;
+            ((IGun)gun.getItem()).setCurrentAmmoCount(gun,0);
+            reserve=new ItemStack(new Ammo());reserve.setCount(3);p.inventory.items.add(reserve);pose(p,hand,true);
+            action(p,hand,VRActionMessage.TAKE);
+            check(!p.held.isEmpty()&&p.held.getTag().getBoolean("LooseRound")&&p.held.getTag().getInt("Rounds")==1&&reserve.getCount()==3,
+                "creative takes one loose round without consuming reserves");
+            pose(p,hand,false);action(p,hand,VRActionMessage.LOAD);
+            check(ammo(gun)==1&&p.held.isEmpty(),"creative loose round loads normally");
         }
         System.out.println("PASS MirroredServerRegression: "+checks+" checks; production VRServer, both-hand ammo cycles, rack/ejection, helper occupancy, stale packets, cooldown routing and mining guards (world doubles)");
     }
