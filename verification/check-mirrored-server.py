@@ -12,6 +12,9 @@ out.mkdir(parents=True,exist_ok=True)
 cp=(repo/'build/verification-classpath.txt').read_text()
 stubs={
 'com.tacz.guns.GunMod':'public class GunMod {public static final String MOD_ID="tacz";}',
+'com.tacz.guns.api.event.common.GunReloadEvent':'''import net.minecraft.world.entity.*;import net.minecraft.world.item.*;
+public class GunReloadEvent {public LivingEntity getEntity(){return null;}public ItemStack getGunItemStack(){return ItemStack.EMPTY;}
+ public net.minecraftforge.fml.LogicalSide getLogicalSide(){return net.minecraftforge.fml.LogicalSide.SERVER;}public void setCanceled(boolean b){} }''',
 'net.minecraft.world.entity.LivingEntity':'public class LivingEntity {}',
 'net.minecraft.world.entity.player.Player':'''import net.minecraft.world.item.*;import net.minecraft.world.*;
 public class Player extends net.minecraft.world.entity.LivingEntity {
@@ -31,6 +34,7 @@ public class ItemStack {public static final ItemStack EMPTY=new ItemStack(null);
 'net.minecraft.server.level.ServerPlayer':'''import java.util.*;import net.minecraft.world.item.*;import net.minecraft.nbt.*;import net.minecraft.network.chat.*;
 public class ServerPlayer extends net.minecraft.world.entity.player.Player implements com.tacz.guns.api.entity.IGunOperator {
  public boolean alive=true,spectator=false,mainBusy=false,offBusy=false;public int tickCount=20;
+ public boolean creative;
  public final Menu inventoryMenu=new Menu();public Menu containerMenu=inventoryMenu;public final Inventory inventory=new Inventory();
  public final World world=new World();public final CompoundTag persistent=new CompoundTag();public ItemStack held=ItemStack.EMPTY;
  public com.tacz.guns.compat.jyvr.VivecraftAccess.Pose pose;public java.util.List<Object> messages=new ArrayList<>();
@@ -39,12 +43,14 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
  public double getX(){return 0;}public double getEyeY(){return 1.7;}public double getZ(){return 0;}
  public void displayClientMessage(Component c,boolean bar){}
  public long getSynDrawCoolDown(){return mainBusy?100:0;}
+ public boolean needCheckAmmo(){return !creative;}
  public static class Inventory {public int selected;public List<ItemStack> items=new ArrayList<>();public void setChanged(){}}
  public static class Menu {public void broadcastChanges(){}}
  public static class World {public long time=100;public long getGameTime(){return time;} public void playSound(Object... args){}}
 }''',
 'com.tacz.guns.api.entity.IGunOperator':'''import net.minecraft.world.entity.*;
 public interface IGunOperator {static IGunOperator fromLivingEntity(LivingEntity p){return (IGunOperator)p;}
+ boolean needCheckAmmo();
  default long getSynShootCoolDown(){return 0;}default long getSynDrawCoolDown(){return 0;}default boolean getSynIsBolting(){return false;}
  default State getSynReloadState(){return new State();}class State {public State getStateType(){return this;}public boolean isReloading(){return false;}}
 }''',
@@ -69,7 +75,7 @@ public class TimelessAPI {
 public class VivecraftAccess {public record Hand(Vec3 position,Vec3 direction,Quaternionf rotation){}public record Pose(Hand head,Hand main,Hand off){}public static Pose serverPose(Player p){return ((ServerPlayer)p).pose;}}''',
 'com.tacz.guns.compat.jyvr.VRDualWield':'public class VRDualWield {public static boolean actionBusy(net.minecraft.server.level.ServerPlayer p,net.minecraft.world.item.ItemStack g,boolean s){return p.offBusy;}public static void fired(net.minecraft.server.level.ServerPlayer p,net.minecraft.world.item.ItemStack g){}}',
 'com.tacz.guns.compat.jyvr.VRHeldMagazine':'''import net.minecraft.server.level.*;import net.minecraft.world.item.*;
-public class VRHeldMagazine {public static ItemStack get(ServerPlayer p){return p.held;}public static void set(ServerPlayer p,ItemStack s){p.held=s;}
+public class VRHeldMagazine {static final String CREATIVE_SUPPLY="CreativeSupply";public static ItemStack get(ServerPlayer p){return p.held;}public static void set(ServerPlayer p,ItemStack s){p.held=s;}
  public static void migrate(ServerPlayer p){}public static void sync(ServerPlayer p){}public static boolean store(ServerPlayer p){int n=p.held.getOrCreateTag().getInt("Rounds");p.persistent.putInt("Refunded",p.persistent.getInt("Refunded")+n);p.held=ItemStack.EMPTY;return true;}}
 ''',
 'com.tacz.guns.compat.jyvr.VRActionResultMessage':'public record VRActionResultMessage(java.util.UUID gun,int sequence,int result,int ammo,boolean loaded){}',
@@ -84,6 +90,8 @@ for name,code in stubs.items():
     p.write_text('package '+name.rsplit('.',1)[0]+';\n'+code,encoding='utf-8');sources.append(str(p))
 for name in ['VRServer','VRHands','VRActionMessage','VRWeapon','WeaponMechanics','MagazineMath']:
     sources.append(str(repo/f'src/main/java/com/tacz/guns/compat/jyvr/{name}.java'))
+for name in ['Bolt','FeedType']:
+    sources.append(str(repo/f'src/main/java/com/tacz/guns/resource/pojo/data/gun/{name}.java'))
 sources.append(str(repo/'verification/MirroredServerRegression.java'))
 subprocess.run(['javac','-proc:none','-encoding','UTF-8','-cp',cp,'-d',str(out),*sources],check=True)
 subprocess.run(['java','-ea','-cp',str(out)+os.pathsep+cp,'MirroredServerRegression'],check=True)
